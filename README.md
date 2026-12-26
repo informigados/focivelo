@@ -1,4 +1,10 @@
-# ⏱️ Focivelo
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/brand/logo-fundo-escuro.svg">
+    <source media="(prefers-color-scheme: light)" srcset="public/brand/logo-fundo-claro.svg">
+    <img src="public/brand/logo-fundo-claro.svg" alt="Focivelo" width="240">
+  </picture>
+</h1>
 
 Focivelo is a local-first focus timer for study, work, and reading. Plan your tasks, track focus and rest, and review your rhythm at your own pace.
 
