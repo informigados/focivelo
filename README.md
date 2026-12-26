@@ -48,7 +48,7 @@ The [Windows releases](https://github.com/informigados/focivelo/releases) provid
 
 Install v1.2.0 or later using the Windows x64 installer to enable in-app updates. In **More → Updates**, select **Check for updates** to look up the latest stable release. End the current timer stage before selecting **Install and restart**. The updater verifies the downloaded installer and its signed version before running it. The installer replaces the app files and keeps the local data directory.
 
-Version 1.3.1 is available as a manual download while the signed update channel remains on 1.2.0. For the portable edition, quit Focivelo and replace the executable in its existing folder. Keep `portable.flag` and `Focivelo-dados` in that folder. Web users can refresh the page to load a deployed update.
+Version 1.3.2 is available as a manual download while the signed update channel remains on 1.2.0. For the portable edition, quit Focivelo and replace the executable in its existing folder. Keep `portable.flag` and `Focivelo-dados` in that folder. Web users can refresh the page to load a deployed update.
 
 ## 🔌 Optional MCP Integration
 

@@ -161,6 +161,14 @@ async function availablePort() {
   return port;
 }
 
+async function verticalGap(page: Page, before: string, after: string) {
+  return page.evaluate(({ before, after }) => {
+    const above = document.querySelector(before)!.getBoundingClientRect();
+    const below = document.querySelector(after)!.getBoundingClientRect();
+    return below.top - above.bottom;
+  }, { before, after });
+}
+
 async function launch() {
   const port = await availablePort();
   const endpoint = `http://127.0.0.1:${port}`;
@@ -268,6 +276,7 @@ test('resizes the native widget, synchronizes pinning and restores keyboard focu
   await opener.click();
   const mini = await opened;
   await expect(mini.locator('.mini-circular .dial-progress')).toBeVisible();
+  await expect.poll(() => verticalGap(mini, '.mini-face', '.mini-actions')).toBeGreaterThanOrEqual(11.5);
   await expect.poll(() => nativeWindow('widget-top-right')).toBe(true);
   await expect.poll(() => nativeWindow('widget-pinned')).toBe(true);
   const tall = await mini.evaluate(() => window.innerHeight);
@@ -284,6 +293,7 @@ test('resizes the native widget, synchronizes pinning and restores keyboard focu
   await size.selectOption('small');
   await expect(size).toHaveValue('small');
   await expect(mini.locator('.mini-bar .mini-progress')).toBeVisible();
+  await expect.poll(() => verticalGap(mini, '.mini-actions', '.mini-progress')).toBeGreaterThanOrEqual(11.5);
   await expect.poll(() => mini.evaluate(() => window.innerHeight)).toBeLessThan(tall);
   await expect.poll(() => nativeWindow('widget-top-right')).toBe(true);
   await expect(mini.getByRole('button', { name: 'Iniciar pausa' })).toBeVisible();
@@ -322,6 +332,7 @@ test('resizes the native widget, synchronizes pinning and restores keyboard focu
       usesRightEdge: Math.abs(close.right - status.right) < 1, labeledAction: start.top >= face.bottom };
   });
   expect(horizontalGeometry).toEqual({ sameHeader: true, usesRightEdge: true, labeledAction: true });
+  await expect.poll(() => verticalGap(largerText, '.mini-toggle', '.mini-progress')).toBeGreaterThanOrEqual(11.5);
   expect(await largerText.evaluate(() => ({
     vertical: document.documentElement.scrollHeight <= innerHeight,
     horizontal: document.documentElement.scrollWidth <= innerWidth,
@@ -578,35 +589,46 @@ test('keeps manual focus and the daily goal in SQLite across a restart', async (
 });
 
 test('moves every transparent mini timer layout and restores the position', async () => {
+  test.setTimeout(90_000);
   if (await main.locator('html').getAttribute('lang') !== 'en') {
     await main.getByRole('button', { name: 'Ajustes', exact: true }).click();
     await main.getByRole('combobox', { name: 'Idioma', exact: true }).selectOption('en');
   }
   await main.getByRole('button', { name: 'Widgets', exact: true }).click();
+  const pinAbove = main.getByRole('checkbox', { name: 'Keep on top', exact: true });
+  if (!await pinAbove.isChecked()) await pinAbove.click();
+  await expect(pinAbove).toBeChecked();
   await main.getByRole('combobox', { name: 'Screen position', exact: true }).selectOption('automatic');
   await main.getByRole('combobox', { name: 'Mini timer surface', exact: true }).selectOption('floating');
   const openMini = async () => {
     const opening = main.context().waitForEvent('page');
     await main.getByRole('button', { name: 'Open mini timer', exact: true }).last().click();
-    return opening;
+    const window = await opening;
+    await expect(window.getByRole('timer')).toBeVisible({ timeout: 15_000 });
+    return window;
+  };
+  const closeMini = async (window: Page) => {
+    const closing = window.waitForEvent('close');
+    await window.getByRole('button', { name: 'Close mini timer' }).click();
+    await closing;
   };
   for (const layout of ['Horizontal', 'Circular', 'Bar']) {
     const selector = main.getByRole('radio', { name: layout, exact: true });
     await selector.click();
     await expect(selector).toBeChecked();
     const mini = await openMini();
+    await mini.bringToFront();
     await expect(mini.locator('.mini')).toHaveAttribute('data-surface', 'floating');
     await expect(mini.locator('.mini')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     const from = await nativeWindow('widget-position');
     await dragWidget(mini, from);
     await expect.poll(() => nativeWindow('widget-position')).not.toBe(from);
     const moved = await nativeWindow('widget-position');
-    await mini.getByRole('button', { name: 'Close mini timer' }).click();
+    await closeMini(mini);
     await expect.poll(async () => (await readFile(join(directory, 'Focivelo-dados', 'mini-timer-position'), 'utf8')).trim()).toBe(moved);
     const reopened = await openMini();
-    await expect(reopened.getByRole('timer')).toBeVisible();
     expect(await nativeWindow('widget-position')).toBe(moved);
-    await reopened.getByRole('button', { name: 'Close mini timer' }).click();
+    await closeMini(reopened);
   }
 });
 

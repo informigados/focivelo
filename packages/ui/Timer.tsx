@@ -145,9 +145,9 @@ export function MiniTimer({ view, at, t, send, close, notice }: {
     <button className="icon-button" aria-label={t.closeWidget} title={t.closeWidget} onClick={close}><X size={17} aria-hidden="true" /></button>
   </div>;
   return <main aria-label={t.widgetTitle} data-surface={surface} className={`mini mini-${layout}${timer.phase === 'focus' ? '' : ' mini-break'}`}>
-    <div className="mini-face" data-tauri-drag-region title={t.widgetDrag}>
+    <div className="mini-face" data-tauri-drag-region="deep" title={t.widgetDrag}>
       {layout === 'circular' && <ClockRing ratio={amount} effect={effect} />}
-      {layout === 'horizontal' && <img src="/brand/icone-app.svg" width="40" height="40" alt="" />}
+      {layout === 'horizontal' && <img src="/brand/icone-app.svg" width="40" height="40" alt="" draggable={false} />}
       <div className="mini-readout">
         <small><Grip size={12} aria-hidden="true" />{t[timer.phase]}</small>
         <strong role="timer" aria-live="off" data-long={text.length > 5 || undefined}><ClockDigits text={text} effect={effect} running={running} /></strong>

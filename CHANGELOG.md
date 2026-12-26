@@ -1,5 +1,9 @@
 # 📝 Changelog
 
+## 🚀 1.3.2
+
+- Give the horizontal and bar progress indicators more clearance from the start and pause controls. Add matching clearance below the circular dial.
+
 ## 🚀 1.3.1
 
 - Balance the horizontal mini timer at every size. The pin and close controls sit beside a larger readout, with the labeled start/pause control, status, and progress beneath it.
