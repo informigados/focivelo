@@ -53,11 +53,14 @@ jobs:
             }
           }
           Write-Host "WebView2 Runtime $(Get-WebView2Version)"
-      - if: runner.os == 'Windows'
-        run: npm run test:e2e
+      - name: Exercise the Windows desktop through UI Automation
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/test-windows-desktop.ps1
       - if: runner.os == 'Windows'
         run: |
           npm run tauri -- build --bundles nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/portable-windows.ps1
       - if: runner.os == 'Linux'
         run: npm run tauri -- build --bundles deb,appimage

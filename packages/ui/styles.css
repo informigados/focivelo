@@ -157,6 +157,8 @@ i { display: inline-block; width: 8px; height: 8px; flex: 0 0 8px; border-radius
 .help-panel summary { color: var(--accent); min-height: 28px; font-weight: 600; cursor: pointer; }
 .help-panel details :is(p, ul, pre) { margin: 8px 0 0; }
 .help-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; line-height: 1.55; }
+.update-panel > .notice { margin-block: var(--space-3) 0; }
+.update-panel > p + p:not(.notice) { margin-top: var(--space-2); }
 .about-header { display: flex; align-items: center; gap: var(--space-4); }
 .about-header img, .project-link svg, .author-list svg { flex: none; }
 .about-header p { font-size: .85rem; margin-top: var(--space-1); }

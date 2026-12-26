@@ -11,6 +11,8 @@ fn main() {
             "leave_fullscreen",
             "login_startup",
             "open_project_link",
+            "check_update",
+            "install_update",
         ]),
     ))
     .expect("Tauri build configuration");

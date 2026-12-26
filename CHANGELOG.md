@@ -1,5 +1,17 @@
 # 📝 Changelog
 
+## 🚀 1.2.0
+
+### ✨ Added
+
+- On-demand updates in **More** for the installed Windows x64 edition, with signature verification, a restart after installation, and a manual download path for the portable edition.
+
+### 🛠️ Improved
+
+- The Today cards and Statistics add matching icons and clearer emphasis for each metric. My Rhythm separates focus and break goals with labelled indicators and dividers.
+- Session history distinguishes focus from breaks, with improved readability at small widths and larger text sizes.
+- Hosted Windows CI exercises the desktop app through Windows UI Automation and builds the installer and portable packages. The complete Playwright desktop suite remains available on Windows with working WebView2 DevTools.
+
 ## 🚀 1.1.0
 
 ### ✨ Added

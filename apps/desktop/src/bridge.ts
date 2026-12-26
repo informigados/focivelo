@@ -1,9 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Action, ProjectLink, ShellCommand, Snapshot } from '../../../packages/contracts';
+import type { Action, AppPort, ProjectLink, ShellCommand, Snapshot, UpdateAvailability } from '../../../packages/contracts';
 
 type TimedSnapshot = { view: Snapshot; at: number };
+const updates: AppPort['updates'] = {
+  check: () => invoke<UpdateAvailability>('check_update'),
+  install: version => invoke<void>('install_update', { version }),
+};
 
 export function useDesktop() {
   const [current, setCurrent] = useState<TimedSnapshot | null>(null);
@@ -83,6 +87,6 @@ export function useDesktop() {
 
   const loginStartup = useCallback((enabled?: boolean) => invoke<boolean | null>('login_startup', { enabled }), []);
   const openProjectLink = useCallback((destination: ProjectLink) => invoke<void>('open_project_link', { destination }), []);
-  return { current, send, error, refresh, command, restore, widgetClosed, loginStartup, openProjectLink };
+  return { current, send, error, refresh, command, restore, widgetClosed, loginStartup, openProjectLink, updates };
 }
 

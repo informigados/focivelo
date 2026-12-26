@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { CalendarCheck, FileSpreadsheet } from 'lucide-react';
+import { BatteryLow, CalendarCheck, CircleCheck, CirclePause, Coffee, FileSpreadsheet, MessageSquareText, Target, Timer } from 'lucide-react';
 import type { Dispatch, Locale, Session } from '../contracts';
 import type { Strings } from '../i18n';
 import { dateValue, dayOffset, duration, exportSessions, totals } from './format';
-import { History } from './History';
+import { History, MetricCard } from './History';
 
 const daysByPreset = { today: 1, week: 7, month: 30 };
 type Preset = keyof typeof daysByPreset | 'custom';
@@ -31,14 +31,6 @@ function sessionsIn(rows: Session[], period: Period) {
   return rows.filter(session => session.ended_utc >= +period.start && session.ended_utc < end);
 }
 
-function indicators(result: ReturnType<typeof totals>, t: Strings, number: Intl.NumberFormat) {
-  const average = (sum: number) => result.ratings ? `${number.format(sum / result.ratings)}/5` : t.noRatings;
-  return [
-    duration(result.active, t), result.completed, result.interrupted, result.breaks,
-    average(result.focusRating), average(result.fatigueRating), result.ratings,
-  ];
-}
-
 export function Statistics({ rows, locale, send, t }: { rows: Session[]; locale: Locale; send: Dispatch; t: Strings }) {
   const [preset, setPreset] = useState<Preset>('today');
   const [custom, setCustom] = useState<Period>();
@@ -53,9 +45,21 @@ export function Statistics({ rows, locale, send, t }: { rows: Session[]; locale:
   const previous = { start: dayOffset(-selected.days, selected.start), days: selected.days };
   const current = sessionsIn(rows, selected);
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const present = indicators(totals(current), t, number);
-  const earlier = compare ? indicators(totals(sessionsIn(rows, previous)), t, number) : [];
-  const labels = [t.focusTime, t.completedSessions, t.interruptions, t.breaks, t.meanFocus, t.meanFatigue, t.ratings];
+  type Totals = ReturnType<typeof totals>;
+  const average = (result: Totals, sum: number) => result.ratings ? `${number.format(sum / result.ratings)}/5` : t.noRatings;
+  const activity = [
+    { label: t.focusTime, icon: Timer, measure: (result: Totals) => duration(result.active, t) },
+    { label: t.completedSessions, icon: CircleCheck, measure: (result: Totals) => number.format(result.completed) },
+    { label: t.interruptions, icon: CirclePause, measure: (result: Totals) => number.format(result.interrupted) },
+    { label: t.breaks, icon: Coffee, measure: (result: Totals) => number.format(result.breaks), breakAccent: true },
+  ];
+  const feedback = [
+    { label: t.meanFocus, icon: Target, measure: (result: Totals) => average(result, result.focusRating) },
+    { label: t.meanFatigue, icon: BatteryLow, measure: (result: Totals) => average(result, result.fatigueRating) },
+    { label: t.ratings, icon: MessageSquareText, measure: (result: Totals) => number.format(result.ratings) },
+  ];
+  const present = totals(current);
+  const earlier = compare ? totals(sessionsIn(rows, previous)) : null;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
 
   function periodLabel(period: Period) {
@@ -91,16 +95,28 @@ export function Statistics({ rows, locale, send, t }: { rows: Session[]; locale:
         {invalid && <p className="notice error" role="alert">{t.invalidPeriod}</p>}
         <label className="check-line"><input type="checkbox" checked={compare} onChange={event => setCompare(event.currentTarget.checked)} />{t.comparePrevious}</label>
       </div>
-      {compare ? <table className="stats-table">
+      {earlier ? <table className="stats-table">
         <caption className="sr-only">{t.comparePrevious}</caption>
         <thead><tr><th scope="col">{t.metric}</th><th scope="col">{t.currentPeriod}<small>{periodLabel(selected)}</small></th>
           <th scope="col">{t.previousPeriod}<small>{periodLabel(previous)}</small></th></tr></thead>
-        <tbody>{labels.map((label, i) => <tr key={label}><th scope="row">{label}</th><td>{present[i]}</td><td>{earlier[i]}</td></tr>)}</tbody>
+        <tbody>{[...activity, ...feedback].map(({ label, icon: Icon, measure }) => <tr key={label}>
+          <th scope="row"><span className="stats-row-label"><Icon size={16} aria-hidden="true" />{label}</span></th>
+          <td>{measure(present)}</td><td>{measure(earlier)}</td>
+        </tr>)}</tbody>
       </table> : <>
         <p className="muted stats-dates">{periodLabel(selected)}</p>
-        <dl className="metrics">{labels.map((label, i) => <div key={label}>
-          <dt>{label}</dt><dd className={present[i] === t.noRatings ? 'note' : undefined}>{present[i]}</dd>
-        </div>)}</dl>
+        <div className="stats-indicators">
+          <dl className="metrics activity-metrics">
+            {activity.map(({ label, icon, measure, breakAccent }) => <MetricCard key={label}
+              label={label} value={measure(present)} icon={icon} breakAccent={breakAccent} />)}
+          </dl>
+          <dl className="metrics feedback-metrics">
+            {feedback.map(({ label, icon, measure }) => {
+              const value = measure(present);
+              return <MetricCard key={label} label={label} value={value} icon={icon} note={value === t.noRatings} />;
+            })}
+          </dl>
+        </div>
       </>}
       <p className="muted stats-caption">{t.selfReported}</p>
       <div className="actions stats-actions">

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Equal, Eye, RotateCcw, Save, Undo2 } from 'lucide-react';
+import { CalendarCheck, Check, Coffee, Equal, Eye, RotateCcw, Save, Target, Undo2 } from 'lucide-react';
 import type { Context, Dispatch, Locale, Session, Snapshot, WeeklyGoals } from '../contracts';
 import type { Strings } from '../i18n';
 import { dateValue, dayOffset } from './format';
@@ -28,8 +28,8 @@ function Goals({ goals, rows, context, locale, send, t }: {
   const progress = goalProgress(rows, context, start, now);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   const fields = [
-    { key: 'focus_days', label: t.goalFocusDays, max: 7 },
-    { key: 'breaks', label: t.goalBreaks, max: 35 },
+    { key: 'focus_days', label: t.goalFocusDays, max: 7, icon: CalendarCheck },
+    { key: 'breaks', label: t.goalBreaks, max: 35, icon: Coffee },
   ] as const;
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -45,19 +45,22 @@ function Goals({ goals, rows, context, locale, send, t }: {
   return <section className="panel wide-panel">
     <div className="panel-head"><h2>{t.weeklyGoals}</h2><small>{date.format(start)} – {date.format(dayOffset(6, start))}</small></div>
     <p className="muted">{t.goalsHelp}</p>
-    {fields.some(({ key }) => goals[key] !== null) && <ul className="weekly-goals">
-      {fields.map(({ key, label }) => {
-        const target = goals[key];
-        if (target === null) return null;
-        return <li key={key}>
-          <div><span>{label}</span><strong>{progress[key]} / {target}</strong></div>
-          <progress aria-label={label} max={target} value={Math.min(progress[key], target)} />
-        </li>;
-      })}
-    </ul>}
-    <form className="fields" key={`${context}/${goals.focus_days}/${goals.breaks}`} onSubmit={save}>
-      {fields.map(({ key, label, max }) => <label key={key}>{label}<input name={key} type="number" min={1} max={max}
-        defaultValue={goals[key] ?? ''} /></label>)}
+    <form className="goal-settings" key={`${context}/${goals.focus_days}/${goals.breaks}`} onSubmit={save}>
+      <ul className="weekly-goals">
+        {fields.map(({ key, label, max, icon: Icon }) => {
+          const target = goals[key];
+          return <li key={key} data-break={key === 'breaks' || undefined}>
+            <label className="goal-setting">
+              <span className="goal-name"><Icon size={18} aria-hidden="true" />{label}</span>
+              <input name={key} type="number" min={1} max={max} defaultValue={target ?? ''} />
+            </label>
+            {target !== null && <div className="goal-progress">
+              <progress aria-label={label} max={target} value={Math.min(progress[key], target)} />
+              <strong>{progress[key]} / {target}</strong>
+            </div>}
+          </li>;
+        })}
+      </ul>
       <button type="submit"><Save size={17} aria-hidden="true" />{t.saveGoals}</button>
     </form>
   </section>;
@@ -78,10 +81,18 @@ export function Rhythm({ view, send, t, locale }: { view: Snapshot; send: Dispat
           {contexts.map(item => <option key={item} value={item}>{t[item]}</option>)}
         </select></label>
       </div>
-      <p className="muted current-rhythm">{t.adaptivePlan} <strong>{t.focus} {plan.focus} {t.min} · {t.short} {plan.short} {t.min}</strong></p>
-      <label className="check-line"><input type="checkbox" checked={preferences.adaptation}
-        onChange={e => void send({ type: 'set_adaptation', enabled: e.currentTarget.checked })} />{t.consent}</label>
-      <p className="muted">{t.consentInfo}</p>
+      <div className="rhythm-plan">
+        <p className="muted">{t.adaptivePlan}</p>
+        <dl>
+          <div><dt><Target size={16} aria-hidden="true" />{t.focus}</dt><dd>{plan.focus} {t.min}</dd></div>
+          <div data-break="true"><dt><Coffee size={16} aria-hidden="true" />{t.short}</dt><dd>{plan.short} {t.min}</dd></div>
+        </dl>
+      </div>
+      <div className="rhythm-suggestions">
+        <label className="check-line"><input type="checkbox" checked={preferences.adaptation} aria-describedby="rhythm-suggestions-help"
+          onChange={e => void send({ type: 'set_adaptation', enabled: e.currentTarget.checked })} />{t.consent}</label>
+        <p className="muted" id="rhythm-suggestions-help">{t.consentInfo}</p>
+      </div>
       {suggestion ? <div className="proposal">
         <strong>{suggestion.previous.focus}/{suggestion.previous.short} → {suggestion.proposal.focus}/{suggestion.proposal.short} {t.min}</strong>
         <dl>{[

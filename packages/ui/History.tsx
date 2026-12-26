@@ -1,16 +1,30 @@
 import { useState } from 'react';
-import { ChevronDown, Save } from 'lucide-react';
+import { Armchair, ChevronDown, CircleCheck, Coffee, Save, Target, Timer, type LucideIcon } from 'lucide-react';
 import type { Dispatch, Locale, Session } from '../contracts';
 import type { Strings } from '../i18n';
 import { dayOffset, duration, totals } from './format';
+import './indicators.css';
+
+export function MetricCard({ label, value, icon: Icon, breakAccent = false, note = false }: {
+  label: string; value: string | number; icon: LucideIcon; breakAccent?: boolean; note?: boolean;
+}) {
+  return <div className="metric-card" data-break={breakAccent || undefined}>
+    <dt>{label}</dt>
+    <dd className={note ? 'note' : undefined}>
+      {value}<Icon className="metric-mark" size={48} strokeWidth={1.3} aria-hidden="true" />
+    </dd>
+  </div>;
+}
 
 export function Daily({ rows, t }: { rows: Session[]; t: Strings }) {
   const result = totals(rows);
-  return <dl className="metrics">
-    <div><dt>{t.focusTime}</dt><dd>{duration(result.active, t)}</dd></div>
-    <div><dt>{t.completedSessions}</dt><dd>{result.completed}</dd></div>
+  return <dl className="metrics daily-metrics">
+    <MetricCard label={t.focusTime} value={duration(result.active, t)} icon={Timer} />
+    <MetricCard label={t.completedSessions} value={result.completed} icon={CircleCheck} />
   </dl>;
 }
+
+const phaseIcons = { focus: Target, short: Coffee, long: Armchair };
 
 export function WeekBars({ rows, locale, t }: { rows: Session[]; locale: Locale; t: Strings }) {
   const labels = new Intl.DateTimeFormat(locale, { weekday: 'short' });
@@ -33,21 +47,31 @@ export function History({ rows, locale, send, t }: { rows: Session[]; locale: Lo
   const [limit, setLimit] = useState(20);
   return <section className="panel wide-panel"><h2>{t.history}</h2>
     {rows.length === 0 ? <p className="empty">{t.noSessions}</p> : <ul className="history">
-      {rows.slice().sort((a, b) => b.ended_utc - a.ended_utc || b.id - a.id).slice(0, limit).map(row => <li key={row.id}>
-        <div className="history-summary"><strong>{t[row.phase]}</strong>
-          <span>{duration(row.active, t)} · {t[row.result]}</span><time dateTime={new Date(row.ended_utc).toISOString()}>{date.format(row.ended_utc)}</time></div>
-        {row.phase === 'focus' && <details><summary>{t.feedback}{row.feedback ? ` · ${row.feedback.focus}/5 · ${row.feedback.fatigue}/5` : ''}</summary>
-          <form className="fields" onSubmit={async e => {
-            e.preventDefault();
-            const form = new FormData(e.currentTarget);
-            await send({ type: 'rate', id: row.id, focus: Number(form.get('focus')), fatigue: Number(form.get('fatigue')) });
-          }}>
-            <label>{t.concentration}<input required name="focus" type="number" min={1} max={5} defaultValue={row.feedback?.focus} /></label>
-            <label>{t.fatigue}<input required name="fatigue" type="number" min={1} max={5} defaultValue={row.feedback?.fatigue} /></label>
-            <small>{t.ratingHelp}</small><button><Save size={17} aria-hidden="true" />{t.save}</button>
-          </form>
-        </details>}
-      </li>)}
+      {rows.slice().sort((a, b) => b.ended_utc - a.ended_utc || b.id - a.id).slice(0, limit).map(row => {
+        const PhaseIcon = phaseIcons[row.phase];
+        return <li key={row.id}>
+          <div className="history-summary">
+            <strong className="history-phase" data-break={row.phase !== 'focus' || undefined}>
+              <PhaseIcon size={16} aria-hidden="true" />{t[row.phase]}
+            </strong>
+            <div className="history-session-meta">
+              <span>{duration(row.active, t)} · {t[row.result]}</span>
+              <time dateTime={new Date(row.ended_utc).toISOString()}>{date.format(row.ended_utc)}</time>
+            </div>
+          </div>
+          {row.phase === 'focus' && <details><summary>{t.feedback}{row.feedback ? ` · ${row.feedback.focus}/5 · ${row.feedback.fatigue}/5` : ''}</summary>
+            <form className="fields" onSubmit={async e => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              await send({ type: 'rate', id: row.id, focus: Number(form.get('focus')), fatigue: Number(form.get('fatigue')) });
+            }}>
+              <label>{t.concentration}<input required name="focus" type="number" min={1} max={5} defaultValue={row.feedback?.focus} /></label>
+              <label>{t.fatigue}<input required name="fatigue" type="number" min={1} max={5} defaultValue={row.feedback?.fatigue} /></label>
+              <small>{t.ratingHelp}</small><button><Save size={17} aria-hidden="true" />{t.save}</button>
+            </form>
+          </details>}
+        </li>;
+      })}
     </ul>}
     {rows.length > limit && <button onClick={() => setLimit(limit + 20)}><ChevronDown size={17} aria-hidden="true" />{t.showMoreSessions}</button>}
   </section>;

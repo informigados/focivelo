@@ -1,10 +1,11 @@
 import license from '../../LICENSE?raw';
 import { version } from '../../package.json';
-import { BookOpen, ExternalLink, FlaskConical, GitBranch, Info, Keyboard } from 'lucide-react';
+import { BookOpen, ExternalLink, FlaskConical, GitBranch, Info, Keyboard, RefreshCw } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
 import type { AppPort, ProjectLink } from '../contracts';
 import type { Strings } from '../i18n';
 import { SectionLinks } from './SectionLinks';
+import { UpdateSettings } from './UpdateSettings';
 
 const repository = 'https://github.com/informigados/focivelo';
 const authors = [
@@ -12,8 +13,9 @@ const authors = [
   { destination: 'alex-brito', name: 'Alex Brito', handle: 'alexbritodev', photo: '/authors/alex-brito-dev.webp' },
 ] as const;
 
-export function More({ t, web, shortcuts, openProjectLink }: {
+export function More({ t, web, shortcuts, openProjectLink, updates, ready }: {
   t: Strings; web: boolean; shortcuts: boolean; openProjectLink: AppPort['openProjectLink'];
+  updates: AppPort['updates']; ready: boolean;
 }) {
   const [linkError, setLinkError] = useState(false);
   function open(event: MouseEvent<HTMLAnchorElement>, destination: ProjectLink) {
@@ -26,7 +28,7 @@ export function More({ t, web, shortcuts, openProjectLink }: {
   return <>
     <SectionLinks label={t.more} sections={[
       ['more-help', t.help, BookOpen], ['more-shortcuts', t.shortcuts, Keyboard],
-      ['more-science', t.science, FlaskConical], ['more-about', t.about, Info],
+      ['more-updates', t.updates, RefreshCw], ['more-science', t.science, FlaskConical], ['more-about', t.about, Info],
     ]} />
     <section className="panel wide-panel help-panel">
       <h2 id="more-help" tabIndex={-1}>{t.help}</h2>
@@ -41,6 +43,7 @@ export function More({ t, web, shortcuts, openProjectLink }: {
         <div><dt><kbd>Esc</kbd></dt><dd>{web ? t.escapeWebHelp : t.escapeHelp}</dd></div>
       </dl>
     </section>
+    <UpdateSettings t={t} updates={updates} ready={ready} openReleases={event => open(event, 'releases')} />
     <section className="panel wide-panel wide-span">
       <h2 id="more-science" tabIndex={-1}>{t.science}</h2><p>{t.scienceBody}</p>
     </section>
@@ -63,11 +66,11 @@ export function More({ t, web, shortcuts, openProjectLink }: {
           </a>
         </li>)}
       </ul>
-      {linkError && <p role="alert" className="notice error">{t.projectLinkError}</p>}
       <details><summary>{t.whatsNew}</summary><ul>
         <li>{t.releasePresentation}</li>
       </ul></details>
       <details><summary>{t.mitLicense}</summary><pre lang="en">{license}</pre></details>
     </section>
+    {linkError && <p role="alert" className="notice error wide-span">{t.projectLinkError}</p>}
   </>;
 }

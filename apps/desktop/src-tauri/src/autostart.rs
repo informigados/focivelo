@@ -12,12 +12,16 @@ pub fn login_startup(
 }
 
 #[cfg(windows)]
+pub(crate) fn is_installed_path(executable: &std::path::Path) -> bool {
+    executable.parent().is_some_and(|path| {
+        path.join("uninstall.exe").is_file() && !path.join("portable.flag").is_file()
+    })
+}
+
+#[cfg(windows)]
 fn windows_login_startup(enabled: Option<bool>) -> Result<Option<bool>, &'static str> {
     let executable = std::env::current_exe().map_err(|_| "startup")?;
-    let installed = executable.parent().is_some_and(|path| {
-        path.join("uninstall.exe").is_file() && !path.join("portable.flag").is_file()
-    });
-    if !installed {
+    if !is_installed_path(&executable) {
         return Ok(None);
     }
     if !executable
