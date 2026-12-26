@@ -1,0 +1,25 @@
+name: Web and PWA
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo install wasm-bindgen-cli --version 0.2.131 --locked
+      - run: npm ci
+      - run: npm run web:build
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run web:test
+      - run: npm run web:test
+        env:
+          FOCIVELO_BROWSER_NAME: firefox
+      - run: npm run web:test
+        env:
+          FOCIVELO_BROWSER_NAME: webkit

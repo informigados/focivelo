@@ -1,0 +1,5 @@
+{
+  "identifier": "widget-commands",
+  "windows": ["widget"],
+  "permissions": ["allow-close-widget"]
+}

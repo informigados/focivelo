@@ -1,0 +1,5 @@
+{
+  "identifier": "main-commands",
+  "windows": ["main"],
+  "permissions": ["allow-export-data", "allow-restore-backup", "allow-open-widget", "allow-enter-fullscreen", "allow-leave-fullscreen", "allow-login-startup", "allow-open-project-link"]
+}

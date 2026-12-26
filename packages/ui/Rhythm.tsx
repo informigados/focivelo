@@ -1,0 +1,113 @@
+import { useState, type FormEvent } from 'react';
+import { Check, Equal, Eye, RotateCcw, Save, Undo2 } from 'lucide-react';
+import type { Context, Dispatch, Locale, Session, Snapshot, WeeklyGoals } from '../contracts';
+import type { Strings } from '../i18n';
+import { dateValue, dayOffset } from './format';
+import { Confirm } from './Timer';
+
+const emptyGoals: WeeklyGoals = { focus_days: null, breaks: null };
+const contexts: Context[] = ['work', 'study', 'reading'];
+
+function goalProgress(rows: Session[], context: Context, start: Date, now: Date) {
+  const days = new Set<string>();
+  const end = +dayOffset(7, start);
+  let breaks = 0;
+  for (const row of rows) {
+    if (row.context !== context || row.uncertain || row.ended_utc < +start || row.ended_utc >= end || row.ended_utc > +now) continue;
+    if (row.phase === 'focus' && row.active > 0) days.add(dateValue(new Date(row.ended_utc)));
+    if (row.phase !== 'focus' && row.result === 'completed') breaks++;
+  }
+  return { focus_days: days.size, breaks };
+}
+
+function Goals({ goals, rows, context, locale, send, t }: {
+  goals: WeeklyGoals; rows: Session[]; context: Context; locale: Locale; send: Dispatch; t: Strings;
+}) {
+  const now = new Date();
+  const start = dayOffset(-((now.getDay() + 6) % 7), now);
+  const progress = goalProgress(rows, context, start, now);
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+  const fields = [
+    { key: 'focus_days', label: t.goalFocusDays, max: 7 },
+    { key: 'breaks', label: t.goalBreaks, max: 35 },
+  ] as const;
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const value = (name: string) => {
+      const field = fields.get(name);
+      return field ? Number(field) : null;
+    };
+    await send({ type: 'set_weekly_goals', context, goals: { focus_days: value('focus_days'), breaks: value('breaks') } });
+  }
+
+  return <section className="panel wide-panel">
+    <div className="panel-head"><h2>{t.weeklyGoals}</h2><small>{date.format(start)} – {date.format(dayOffset(6, start))}</small></div>
+    <p className="muted">{t.goalsHelp}</p>
+    {fields.some(({ key }) => goals[key] !== null) && <ul className="weekly-goals">
+      {fields.map(({ key, label }) => {
+        const target = goals[key];
+        if (target === null) return null;
+        return <li key={key}>
+          <div><span>{label}</span><strong>{progress[key]} / {target}</strong></div>
+          <progress aria-label={label} max={target} value={Math.min(progress[key], target)} />
+        </li>;
+      })}
+    </ul>}
+    <form className="fields" key={`${context}/${goals.focus_days}/${goals.breaks}`} onSubmit={save}>
+      {fields.map(({ key, label, max }) => <label key={key}>{label}<input name={key} type="number" min={1} max={max}
+        defaultValue={goals[key] ?? ''} /></label>)}
+      <button type="submit"><Save size={17} aria-hidden="true" />{t.saveGoals}</button>
+    </form>
+  </section>;
+}
+
+export function Rhythm({ view, send, t, locale }: { view: Snapshot; send: Dispatch; t: Strings; locale: Locale }) {
+  const { preferences, context, timer, rhythms, sessions } = view.data;
+  const { suggestion, rhythm_status: status, adaptive_plan: plan } = view;
+  const [confirm, setConfirm] = useState(false);
+  const ready = timer.status === 'ready';
+  const profile = rhythms.find(item => item.context === context);
+  const undo = profile?.log.some(item => item.accepted && item.created >= profile.reset_at
+    && item.proposal.focus === profile.plan.focus && item.proposal.short === profile.plan.short);
+  return <>
+    <section className="panel wide-panel">
+      <div className="panel-head"><h2>{t.suggestion}</h2>
+        <label>{t.context} <select disabled={!ready} value={context} onChange={e => void send({ type: 'select_context', context: e.currentTarget.value as Context })}>
+          {contexts.map(item => <option key={item} value={item}>{t[item]}</option>)}
+        </select></label>
+      </div>
+      <p className="muted current-rhythm">{t.adaptivePlan} <strong>{t.focus} {plan.focus} {t.min} · {t.short} {plan.short} {t.min}</strong></p>
+      <label className="check-line"><input type="checkbox" checked={preferences.adaptation}
+        onChange={e => void send({ type: 'set_adaptation', enabled: e.currentTarget.checked })} />{t.consent}</label>
+      <p className="muted">{t.consentInfo}</p>
+      {suggestion ? <div className="proposal">
+        <strong>{suggestion.previous.focus}/{suggestion.previous.short} → {suggestion.proposal.focus}/{suggestion.proposal.short} {t.min}</strong>
+        <dl>{[
+          [t.evidence, suggestion.samples], [t.days, suggestion.days], [t.medianFocus, `${suggestion.focus}/5`],
+          [t.medianFatigue, `${suggestion.fatigue}/5`], [t.interruptions, suggestion.interrupted],
+          [t.respects, `${suggestion.breaks}/${suggestion.expected_breaks}`],
+        ].map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+        <div className="actions">
+          {suggestion.id === 0 ? <button className="primary" onClick={() => void send({ type: 'save_suggestion' })}><Eye size={17} aria-hidden="true" />{t.viewProposal}</button> : <>
+            <button className="primary" disabled={!ready} onClick={() => void send({ type: 'decide', id: suggestion.id, accept: true })}><Check size={17} aria-hidden="true" />{t.accept}</button>
+            <button onClick={() => void send({ type: 'decide', id: suggestion.id, accept: false })}><Equal size={17} aria-hidden="true" />{t.decline}</button>
+          </>}
+        </div>
+      </div> : status.type === 'learning' ? <div className="notice">
+        <strong>{t.learning}</strong><p>{t.learningInfo}</p>
+        <small>{t.evidence} {status.samples}/5 · {t.days} {status.days}/3</small>
+      </div> : status.type === 'steady' || status.type === 'cooldown' ? <p className="notice" role="status">
+        {status.type === 'steady' ? t.rhythmSteady : t.rhythmCooldown}
+      </p> : null}
+      {(preferences.adaptation || Boolean(profile?.log.length)) && <div className="actions">
+        {undo && <button disabled={!ready} onClick={() => void send({ type: 'undo_rhythm' })}><Undo2 size={17} aria-hidden="true" />{t.undo}</button>}
+        <button disabled={!ready} onClick={() => setConfirm(true)}><RotateCcw size={17} aria-hidden="true" />{t.resetRhythm}</button>
+      </div>}
+      {confirm && <Confirm title={t.resetRhythm} text={t.resetRhythmPrompt} t={t} onClose={() => setConfirm(false)}
+        onAccept={() => void send({ type: 'reset_rhythm' })} />}
+    </section>
+    <Goals goals={profile?.goals ?? emptyGoals} rows={sessions ?? []} context={context} locale={locale} send={send} t={t} />
+  </>;
+}
