@@ -1,6 +1,25 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('persists the counter effect and disables motion on request', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('timer')).toHaveText('25:00');
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  const effect = page.getByRole('combobox', { name: 'Efeito do contador', exact: true });
+  await effect.selectOption('fade');
+  await expect(page.locator('html')).toHaveAttribute('data-counter', 'fade');
+  await page.reload();
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  await expect(effect).toHaveValue('fade');
+  await page.getByRole('button', { name: 'Foco', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Iniciar foco' }).click();
+  const digits = page.getByRole('timer').locator('.clock-fade');
+  await expect(digits).toHaveCSS('animation-name', 'clock-fade');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(digits).toHaveCSS('animation-name', 'none');
+  await expect(page.getByRole('timer')).toHaveAttribute('aria-live', 'off');
+});
+
 test('fills the desktop workspace and keeps navigation labels in one row when narrowed', async ({ page }, info) => {
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto('/');

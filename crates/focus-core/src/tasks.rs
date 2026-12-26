@@ -3,6 +3,44 @@ use std::collections::HashSet;
 
 pub(super) const MAX_TASKS: usize = 5000;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Priority {
+    Low,
+    Normal,
+    High,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskOrder {
+    #[default]
+    Created,
+    Due,
+    Priority,
+    Title,
+    Manual,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Repeat {
+    Daily,
+    Weekly,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Subtask {
+    pub title: String,
+    pub done: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Occurrence {
+    pub series: u64,
+    pub day: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Task {
     pub id: u64,
@@ -11,6 +49,10 @@ pub struct Task {
     pub archived: bool,
     #[serde(default)]
     pub details: TaskDetails,
+    #[serde(default)]
+    pub occurrence: Option<Occurrence>,
+    #[serde(default)]
+    pub skipped: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,18 +62,25 @@ pub struct TaskDetails {
     pub project: Option<String>,
     pub tags: Vec<String>,
     pub estimate_minutes: Option<u16>,
+    pub notes: Option<String>,
+    pub priority: Option<Priority>,
+    pub due_on: Option<String>,
+    pub repeat: Option<Repeat>,
+    pub subtasks: Vec<Subtask>,
 }
 
 impl TaskDetails {
     fn normalized(self) -> Result<Self, &'static str> {
-        if self
-            .planned_for
-            .as_deref()
-            .is_some_and(|date| !valid_day(date))
+        if [self.planned_for.as_deref(), self.due_on.as_deref()]
+            .into_iter()
+            .flatten()
+            .any(|date| !valid_day(date))
             || self
                 .estimate_minutes
                 .is_some_and(|value| !(1..=1440).contains(&value))
             || self.tags.len() > 8
+            || self.subtasks.len() > 30
+            || (self.repeat.is_some() && self.anchor().is_none())
         {
             return Err("invalid");
         }
@@ -51,11 +100,40 @@ impl TaskDetails {
                 tags.push(value);
             }
         }
+        let notes = self
+            .notes
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty());
+        if notes.is_some_and(|text| {
+            text.chars().count() > 2000
+                || text
+                    .chars()
+                    .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+        }) {
+            return Err("invalid");
+        }
+        let subtasks = self
+            .subtasks
+            .iter()
+            .map(|step| {
+                Ok(Subtask {
+                    title: task_title(&step.title)?,
+                    done: step.done,
+                })
+            })
+            .collect::<Result<_, &'static str>>()?;
         Ok(Self {
             project,
             tags,
+            notes: notes.map(str::to_owned),
+            subtasks,
             ..self
         })
+    }
+
+    fn anchor(&self) -> Option<&str> {
+        self.planned_for.as_deref().or(self.due_on.as_deref())
     }
 
     pub(super) fn valid(&self) -> bool {
@@ -66,6 +144,30 @@ impl TaskDetails {
 }
 
 impl Engine {
+    pub(super) fn move_task(
+        &mut self,
+        id: u64,
+        anchor: u64,
+        before: bool,
+    ) -> Result<(), &'static str> {
+        if id == anchor {
+            return Err("invalid");
+        }
+        let rows = &mut self.data.tasks;
+        let source = rows.iter().position(|row| row.id == id).ok_or("invalid")?;
+        let target = rows
+            .iter()
+            .position(|row| row.id == anchor)
+            .ok_or("invalid")?;
+        if rows[source].archived != rows[target].archived {
+            return Err("invalid");
+        }
+        let item = rows.remove(source);
+        let target = target - usize::from(source < target);
+        rows.insert(target + usize::from(!before), item);
+        Ok(())
+    }
+
     pub(super) fn save_task(
         &mut self,
         id: Option<u64>,
@@ -76,6 +178,12 @@ impl Engine {
         let details = details.normalized()?;
         if let Some(id) = id {
             let task = self.task(id)?;
+            if details.repeat.is_some() && task.occurrence.is_none() {
+                task.occurrence = details.anchor().map(|day| Occurrence {
+                    series: id,
+                    day: day.into(),
+                });
+            }
             task.title = title;
             task.details = details;
         } else {
@@ -83,13 +191,96 @@ impl Engine {
                 return Err("invalid");
             }
             let id = self.id();
+            let occurrence = details
+                .repeat
+                .and_then(|_| details.anchor())
+                .map(|day| Occurrence {
+                    series: id,
+                    day: day.into(),
+                });
             self.data.tasks.push(Task {
                 id,
                 title,
                 done: false,
                 archived: false,
                 details,
+                occurrence,
+                skipped: false,
             });
+        }
+        Ok(())
+    }
+
+    pub(super) fn complete_occurrence(
+        &mut self,
+        id: u64,
+        done: bool,
+        skip: bool,
+    ) -> Result<(), &'static str> {
+        let task = self.task(id)?;
+        if task.skipped || (skip && (task.done || task.archived || task.details.repeat.is_none())) {
+            return Err("invalid");
+        }
+        let successor = if (done || skip) && !task.done {
+            task.details
+                .repeat
+                .zip(task.occurrence.clone())
+                .zip(task.details.anchor())
+                .and_then(|((repeat, occurrence), anchor)| {
+                    let days = match repeat {
+                        Repeat::Daily => 1,
+                        Repeat::Weekly => 7,
+                    };
+                    let day = shift_day(&occurrence.day, days)?;
+                    let chosen = shift_day(anchor, days)?;
+                    let mut next = task.clone();
+                    next.done = false;
+                    next.archived = false;
+                    next.occurrence = Some(Occurrence {
+                        series: occurrence.series,
+                        day,
+                    });
+                    next.details.planned_for = task
+                        .details
+                        .planned_for
+                        .as_deref()
+                        .and_then(|date| shift_day(date, days));
+                    next.details.due_on = task
+                        .details
+                        .due_on
+                        .as_deref()
+                        .and_then(|date| shift_day(date, days));
+                    debug_assert_eq!(next.details.anchor(), Some(chosen.as_str()));
+                    for step in &mut next.details.subtasks {
+                        step.done = false;
+                    }
+                    Some(next)
+                })
+        } else {
+            None
+        };
+        if let Some(mut next) = successor {
+            let occurrence = next.occurrence.as_ref().expect("recurring successor");
+            if !self.data.tasks.iter().any(|task| {
+                task.occurrence.as_ref().is_some_and(|item| {
+                    item.series == occurrence.series && item.day >= occurrence.day
+                })
+            }) {
+                if self.data.tasks.len() >= MAX_TASKS {
+                    return Err("invalid");
+                }
+                next.id = self.id();
+                self.data.tasks.push(next);
+            }
+        }
+        let task = self.task(id)?;
+        task.done = done;
+        if skip {
+            task.archived = true;
+            task.skipped = true;
+        }
+        if (done || skip) && self.data.selected == Some(id) {
+            self.data.selected = None;
         }
         Ok(())
     }
@@ -125,7 +316,7 @@ pub(super) fn task_title(title: &str) -> Result<String, &'static str> {
     clean_text(title, 160)
 }
 
-fn clean_text(value: &str, length: usize) -> Result<String, &'static str> {
+pub(super) fn clean_text(value: &str, length: usize) -> Result<String, &'static str> {
     let value = value.trim();
     if value.is_empty() || value.chars().count() > length || value.chars().any(char::is_control) {
         return Err("invalid");
@@ -133,10 +324,43 @@ fn clean_text(value: &str, length: usize) -> Result<String, &'static str> {
     Ok(value.into())
 }
 
-fn valid_day(value: &str) -> bool {
+pub(super) fn valid_day(value: &str) -> bool {
+    day_parts(value).is_some()
+}
+
+fn month_days(year: u16, month: u16) -> u16 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            28 + u16::from(
+                year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400)),
+            )
+        }
+        _ => 0,
+    }
+}
+
+fn shift_day(value: &str, days: u16) -> Option<String> {
+    let (mut year, mut month, mut day) = day_parts(value)?;
+    for _ in 0..days {
+        day += 1;
+        if day > month_days(year, month) {
+            day = 1;
+            month += 1;
+            if month > 12 {
+                month = 1;
+                year += 1;
+            }
+        }
+    }
+    (year <= 9999).then(|| format!("{year:04}-{month:02}-{day:02}"))
+}
+
+fn day_parts(value: &str) -> Option<(u16, u16, u16)> {
     let bytes = value.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
-        return false;
+        return None;
     }
     let parse = |part: &[u8]| {
         part.iter().try_fold(0u16, |acc, byte| {
@@ -147,14 +371,7 @@ fn valid_day(value: &str) -> bool {
     let (Some(year), Some(month), Some(day)) =
         (parse(&bytes[..4]), parse(&bytes[5..7]), parse(&bytes[8..]))
     else {
-        return false;
+        return None;
     };
-    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
-    let last = match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 => 28 + u16::from(leap),
-        _ => 0,
-    };
-    year > 0 && (1..=last).contains(&day)
+    (year > 0 && (1..=month_days(year, month)).contains(&day)).then_some((year, month, day))
 }

@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { AppWindow, Circle, Minus, PanelTop } from 'lucide-react';
-import type { Dispatch, WidgetLayout, WidgetPosition, WidgetPreferences, WidgetSize } from '../contracts';
+import type { Dispatch, WidgetLayout, WidgetPosition, WidgetPreferences, WidgetSize, WidgetSurface } from '../contracts';
 import type { Strings } from '../i18n';
 
 const positions: WidgetPosition[] = ['automatic', 'top_left', 'top_right', 'bottom_left', 'bottom_right'];
@@ -22,6 +22,7 @@ export function WidgetSettings({ preferences, t, send, open }: {
       <button className="primary" onClick={open}><PanelTop size={17} aria-hidden="true" />{t.openWidget}</button>
     </div>
     <p className="muted">{t.widgetNote}</p>
+    <p className="muted">{t.widgetDrag}</p>
     <fieldset className="widget-formats">
       <legend>{t.widgetLayout}</legend>
       <div>
@@ -38,6 +39,11 @@ export function WidgetSettings({ preferences, t, send, open }: {
       </select></label>
       <label>{t.widgetPosition}<select value={preferences.position} onChange={event => void send({ type: 'set_widget_position', position: event.currentTarget.value as WidgetPosition })}>
         {positions.map(position => <option key={position} value={position}>{labels[position]}</option>)}
+      </select></label>
+      <label>{t.widgetSurface}<select value={preferences.surface}
+        onChange={event => void send({ type: 'set_widget_surface', surface: event.currentTarget.value as WidgetSurface })}>
+        <option value="solid">{t.widgetSolid}</option><option value="translucent">{t.widgetTranslucent}</option>
+        <option value="floating">{t.widgetFloating}</option>
       </select></label>
     </div>
     <label className="check-line"><input type="checkbox" checked={preferences.pinned}

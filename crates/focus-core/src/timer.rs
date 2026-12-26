@@ -54,6 +54,43 @@ pub struct Session {
     pub uncertain: bool,
     pub feedback: Option<Feedback>,
     pub after_focus: Option<u64>,
+    #[serde(default)]
+    pub attribution: Option<Attribution>,
+    #[serde(default)]
+    pub manual: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Attribution {
+    pub task: String,
+    pub project: Option<String>,
+}
+
+impl From<&Task> for Attribution {
+    fn from(task: &Task) -> Self {
+        Self {
+            task: task.title.clone(),
+            project: task.details.project.clone(),
+        }
+    }
+}
+
+impl Data {
+    /// Older releases retained only the live task link.
+    pub fn backfill_attribution(&mut self) -> bool {
+        let mut changed = false;
+        let tasks: std::collections::HashMap<_, _> =
+            self.tasks.iter().map(|task| (task.id, task)).collect();
+        for session in self.sessions.iter_mut().chain(self.timer.entry.iter_mut()) {
+            if session.attribution.is_none()
+                && let Some(task) = session.task_id.and_then(|id| tasks.get(&id))
+            {
+                session.attribution = Some(Attribution::from(*task));
+                changed = true;
+            }
+        }
+        changed
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -176,16 +213,22 @@ impl Engine {
         }
         let phase = self.data.timer.phase;
         if self.data.timer.entry.is_none() {
+            let task_id = if phase == Phase::Focus {
+                self.data.selected
+            } else {
+                None
+            };
+            let attribution = task_id
+                .and_then(|id| self.data.tasks.iter().find(|task| task.id == id))
+                .map(Attribution::from);
             self.data.timer.entry = Some(Session {
                 id: self.id(),
                 phase,
                 context: self.data.context,
                 method: self.data.method,
-                task_id: if phase == Phase::Focus {
-                    self.data.selected
-                } else {
-                    None
-                },
+                task_id,
+                attribution,
+                manual: false,
                 planned: self.planned(phase),
                 active: 0,
                 started_utc: now.utc,
@@ -202,6 +245,77 @@ impl Engine {
         self.running = Some(Running {
             start: now.mono,
             last: now,
+        });
+        Ok(())
+    }
+
+    pub(super) fn manual_session_index(&self, id: u64) -> Result<usize, &'static str> {
+        self.data
+            .sessions
+            .iter()
+            .position(|row| row.id == id && row.manual)
+            .ok_or("invalid")
+    }
+
+    pub(super) fn save_manual_focus(
+        &mut self,
+        id: Option<u64>,
+        minutes: u16,
+        ended: i64,
+        task_id: Option<u64>,
+        now: Clock,
+    ) -> Result<(), &'static str> {
+        let active = u64::from(minutes) * MINUTE;
+        let start = ended.checked_sub(active as i64).ok_or("invalid")?;
+        if !(1..=1440).contains(&minutes)
+            || ended > now.utc
+            || !crate::backup::valid_date(start)
+            || !crate::backup::valid_date(ended)
+        {
+            return Err("invalid");
+        }
+        let index = id.map(|id| self.manual_session_index(id)).transpose()?;
+        let existing = index.map(|index| &self.data.sessions[index]);
+        let attribution = if let Some(existing) = existing.filter(|row| row.task_id == task_id) {
+            existing.attribution.clone()
+        } else {
+            task_id
+                .map(|id| {
+                    self.data
+                        .tasks
+                        .iter()
+                        .find(|task| task.id == id)
+                        .map(Attribution::from)
+                        .ok_or("invalid")
+                })
+                .transpose()?
+        };
+        if let Some(index) = index {
+            let row = &mut self.data.sessions[index];
+            row.task_id = task_id;
+            row.attribution = attribution;
+            row.started_utc = start;
+            row.ended_utc = ended;
+            row.active = active;
+            return Ok(());
+        }
+        let id = self.id();
+        self.data.sessions.push(Session {
+            id,
+            phase: Phase::Focus,
+            context: self.data.context,
+            method: Method::Free,
+            task_id,
+            attribution,
+            manual: true,
+            planned: None,
+            active,
+            started_utc: start,
+            ended_utc: ended,
+            result: ResultKind::Interrupted,
+            uncertain: false,
+            feedback: None,
+            after_focus: None,
         });
         Ok(())
     }

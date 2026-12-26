@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 pub const MAX_BACKUP_BYTES: usize = 16 * 1024 * 1024;
-const SCHEMA_VERSION: u64 = 3;
+const SCHEMA_VERSION: u64 = 4;
 const MAX_SAFE_ID: u64 = (1 << 53) - 1_000_000;
 const MAX_DATE: i64 = 8_640_000_000_000_000;
 
@@ -98,6 +98,10 @@ impl Data {
             || self.tasks.len() > MAX_TASKS
             || self.rhythms.len() > 3
             || !self.preferences.custom.valid_custom()
+            || self
+                .preferences
+                .daily_goal
+                .is_some_and(|goal| !goal.valid())
             || self.completed_in_cycle >= 8
         {
             return Err(invalid);
@@ -106,10 +110,19 @@ impl Data {
         let mut ids = HashSet::new();
         let mut register = |id| id > 0 && id <= self.serial && ids.insert(id);
         let mut tasks = HashMap::new();
+        let mut occurrences = HashSet::new();
         for task in &self.tasks {
             if !register(task.id)
                 || task_title(&task.title) != Ok(task.title.clone())
                 || !task.details.valid()
+                || (task.details.repeat.is_some() && task.occurrence.is_none())
+                || (task.skipped && (!task.archived || task.done || task.occurrence.is_none()))
+                || task.occurrence.as_ref().is_some_and(|entry| {
+                    entry.series == 0
+                        || entry.series > task.id
+                        || !tasks::valid_day(&entry.day)
+                        || !occurrences.insert((entry.series, entry.day.as_str()))
+                })
             {
                 return Err(invalid);
             }
@@ -127,7 +140,9 @@ impl Data {
             if !register(session.id) || !valid_session(session, &tasks, &history, false) {
                 return Err(invalid);
             }
-            history.insert(session.id, session.phase);
+            if !session.manual {
+                history.insert(session.id, session.phase);
+            }
         }
         if self.timer.after_focus.is_some_and(|id| {
             self.timer.phase == Phase::Focus || history.get(&id) != Some(&Phase::Focus)
@@ -173,7 +188,7 @@ impl Data {
     }
 }
 
-fn valid_date(date: i64) -> bool {
+pub(super) fn valid_date(date: i64) -> bool {
     (-MAX_DATE..=MAX_DATE).contains(&date)
 }
 
@@ -199,6 +214,24 @@ fn valid_session(
         _ => false,
     };
     valid_duration
+        && (!session.manual
+            || (!active
+                && session.phase == Phase::Focus
+                && session.planned.is_none()
+                && session.active > 0
+                && session.active <= 1440 * MINUTE
+                && session.active.is_multiple_of(MINUTE)
+                && session.ended_utc.checked_sub(session.started_utc)
+                    == Some(session.active as i64)
+                && session.feedback.is_none()
+                && !session.uncertain))
+        && session.attribution.as_ref().is_none_or(|value| {
+            session.phase == Phase::Focus
+                && task_title(&value.task).as_deref() == Ok(value.task.as_str())
+                && value.project.as_ref().is_none_or(|project| {
+                    tasks::clean_text(project, 48).as_deref() == Ok(project.as_str())
+                })
+        })
         && valid_date(session.started_utc)
         && valid_date(session.ended_utc)
         && session.ended_utc >= session.started_utc

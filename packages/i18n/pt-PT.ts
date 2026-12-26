@@ -1,6 +1,8 @@
 import type { Strings } from './index';
+import { planning } from './planning';
 
 export const ptPt = {
+  ...planning['pt-PT'],
   settings: 'Definições', local: 'Dados neste dispositivo',
   focusTitle: 'O teu ritmo, o teu foco.', focusCaption: 'Escolhe uma tarefa ou começa sem nenhuma.',
   running: 'Em curso', paused: 'Em pausa', resume: 'Retomar', finish: 'Terminar etapa',
@@ -62,7 +64,7 @@ export const ptPt = {
   helpStartBody: 'Em Foco, escolhe um método e seleciona Iniciar foco. Quando uma etapa terminar, inicia a próxima quando quiseres.',
   helpRestoreBody: 'Em Definições, abre Dados e privacidade e descarrega a cópia de segurança JSON. No outro dispositivo, restaura o ficheiro para substituir os dados locais.',
   helpBackground: 'O que acontece se eu sair deste separador?',
-  releasePresentation: 'Resumos mais claros, navegação melhorada e atualizações no menu Mais.',
+  releasePresentation: 'Notas, prioridades, prazos, subtarefas e tarefas recorrentes. Registe foco manual, acompanhe metas diárias e reveja propostas MCP.',
   updates: 'Atualizações',
   updateCheck: 'Procurar atualizações',
   updateInstall: 'Instalar e reiniciar',

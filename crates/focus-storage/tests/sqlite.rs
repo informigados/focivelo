@@ -31,7 +31,7 @@ fn migrates_version_one_database_without_rewriting_legacy_tasks() {
     let version: u32 = db
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 3);
+    assert_eq!(version, 4);
 }
 
 fn clock(ms: u64) -> Clock {
@@ -45,6 +45,118 @@ fn send(app: &mut Runtime, action: Action, ms: u64) {
     let now = clock(ms);
     app.tick(now).unwrap();
     app.dispatch(action, app.data().revision, now).unwrap();
+}
+
+#[test]
+fn corrections_and_deletion_of_manual_focus_persist_without_changing_timed_sessions() {
+    let folder = tempdir().unwrap();
+    let mut app = Runtime::open(folder.path()).unwrap();
+    send(&mut app, Action::Start, 0);
+    send(&mut app, Action::Finish, 1200);
+    let timed = app.data().sessions[0].id;
+    send(
+        &mut app,
+        Action::LogFocus {
+            minutes: 15,
+            ended_utc: clock(1200).utc,
+            task_id: None,
+        },
+        1200,
+    );
+    let manual = app.data().sessions[1].id;
+    send(
+        &mut app,
+        Action::EditManualFocus {
+            id: manual,
+            minutes: 20,
+            ended_utc: clock(1200).utc,
+            task_id: None,
+        },
+        1200,
+    );
+    assert!(
+        app.dispatch(
+            Action::DeleteManualFocus { id: timed },
+            app.data().revision,
+            clock(1200)
+        )
+        .is_err()
+    );
+    drop(app);
+    let mut app = Runtime::open(folder.path()).unwrap();
+    assert_eq!(app.data().sessions[1].active, 20 * 60_000);
+    send(&mut app, Action::DeleteManualFocus { id: manual }, 1200);
+    drop(app);
+    let app = Runtime::open(folder.path()).unwrap();
+    assert_eq!(app.data().sessions.len(), 1);
+    assert_eq!(app.data().sessions[0].id, timed);
+}
+
+#[test]
+fn version_three_database_and_backup_preserve_attribution_on_upgrade() {
+    let folder = tempdir().unwrap();
+    let mut backup: serde_json::Value;
+    {
+        let mut app = Runtime::open(folder.path()).unwrap();
+        send(
+            &mut app,
+            Action::SaveTask {
+                id: None,
+                title: "Legacy task".into(),
+                details: focus_core::TaskDetails {
+                    project: Some("Legacy project".into()),
+                    ..Default::default()
+                },
+            },
+            0,
+        );
+        send(&mut app, Action::SelectTask { id: Some(1) }, 0);
+        send(&mut app, Action::Start, 0);
+        send(&mut app, Action::Finish, 2000);
+        backup = serde_json::from_str(&app.export().unwrap()).unwrap();
+    }
+    {
+        let db = rusqlite::Connection::open(folder.path().join("focivelo.sqlite3")).unwrap();
+        db.execute_batch(
+            "UPDATE sessions SET payload = json_remove(payload, '$.manual', '$.attribution');
+            PRAGMA user_version = 3;",
+        )
+        .unwrap();
+    }
+    backup["schema_version"] = 3.into();
+    backup["data"]["sessions"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("attribution");
+    backup["data"]["sessions"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("manual");
+    let mut app = Runtime::open(folder.path()).unwrap();
+    let expected = app.data().sessions[0].attribution.clone().unwrap();
+    assert_eq!(expected.project.as_deref(), Some("Legacy project"));
+    let other = tempdir().unwrap();
+    let mut restored = Runtime::open(other.path()).unwrap();
+    restored
+        .restore_backup(&backup.to_string(), 0, clock(2000))
+        .unwrap();
+    assert_eq!(
+        restored.data().sessions[0].attribution.as_ref(),
+        Some(&expected)
+    );
+    send(
+        &mut app,
+        Action::ArchiveTask {
+            id: 1,
+            archived: true,
+        },
+        2000,
+    );
+    send(&mut app, Action::DeleteTask { id: 1 }, 2000);
+    drop(app);
+    let app = Runtime::open(folder.path()).unwrap();
+    assert_eq!(app.data().sessions[0].attribution.as_ref(), Some(&expected));
+    assert_eq!(app.data().sessions[0].task_id, None);
 }
 
 #[test]
@@ -130,7 +242,7 @@ fn sqlite_reopens_paused_session_and_persists_history_feedback_and_export() {
     assert_eq!(entry.feedback.unwrap().focus, 4);
     assert_eq!(app.data().timer.phase, Phase::Short);
     let json: serde_json::Value = serde_json::from_str(&app.export().unwrap()).unwrap();
-    assert_eq!(json["schema_version"], 3);
+    assert_eq!(json["schema_version"], 4);
     assert_eq!(json["data"]["sessions"][0]["id"], 2);
 }
 

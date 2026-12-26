@@ -12,6 +12,7 @@ Reports about the current source tree and the latest published stable release ar
 - 🎵 Local media imports and audio decoding
 - 🔄 Stable update manifests, signature verification, and update installation
 - 📄 Exports or alerts that expose private task or session details
+- 🔌 MCP snapshot contents, task proposal validation, and confirmation boundaries
 
 ## 🔒 Report a Vulnerability Privately
 

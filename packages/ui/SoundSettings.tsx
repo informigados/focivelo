@@ -18,7 +18,10 @@ export function SoundSettings({ sounds, t }: { sounds: Sounds; t: Strings }) {
     focusStart: t.soundFocusStart, restStart: t.soundRestStart, progress: t.soundProgress,
     focusEnd: t.soundFocusEnd, restEnd: t.soundRestEnd,
   };
-  const presetLabels: Record<SoundPreset, string> = { wood: t.soundWood, glass: t.soundGlass, chime: t.soundChime };
+  const presetLabels: Record<SoundPreset, string> = {
+    wood: t.soundWood, glass: t.soundGlass, chime: t.soundChime,
+    ceramic: t.soundCeramic, frost: t.soundFrost, felt: t.soundFelt,
+  };
 
   useEffect(() => {
     if (busy || focusCue.current === null) return;

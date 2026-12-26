@@ -27,6 +27,16 @@ pub enum Backdrop {
     Custom,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CounterEffect {
+    #[default]
+    Sweep,
+    Steps,
+    Fade,
+    Still,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Appearance {
@@ -34,6 +44,7 @@ pub struct Appearance {
     pub text_scale: TextScale,
     pub backdrop: Backdrop,
     pub timer_shortcut: bool,
+    pub counter_effect: CounterEffect,
 }
 
 impl Default for Appearance {
@@ -43,6 +54,7 @@ impl Default for Appearance {
             text_scale: TextScale::Normal,
             backdrop: Backdrop::Plain,
             timer_shortcut: true,
+            counter_effect: CounterEffect::default(),
         }
     }
 }
@@ -76,6 +88,15 @@ pub enum WidgetPosition {
     BottomRight,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WidgetSurface {
+    #[default]
+    Solid,
+    Translucent,
+    Floating,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WidgetPreferences {
@@ -83,6 +104,7 @@ pub struct WidgetPreferences {
     pub size: WidgetSize,
     pub position: WidgetPosition,
     pub pinned: bool,
+    pub surface: WidgetSurface,
 }
 
 impl Default for WidgetPreferences {
@@ -92,6 +114,7 @@ impl Default for WidgetPreferences {
             size: WidgetSize::Standard,
             position: WidgetPosition::Automatic,
             pinned: true,
+            surface: WidgetSurface::default(),
         }
     }
 }

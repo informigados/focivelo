@@ -85,6 +85,24 @@ pub struct Preferences {
     pub custom: Plan,
     pub appearance: Appearance,
     pub widget: WidgetPreferences,
+    pub daily_goal: Option<DailyGoal>,
+    pub task_order: TaskOrder,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "unit", content = "target", rename_all = "snake_case")]
+pub enum DailyGoal {
+    Minutes(u16),
+    Sessions(u16),
+}
+
+impl DailyGoal {
+    fn valid(self) -> bool {
+        match self {
+            Self::Minutes(value) => (1..=1440).contains(&value),
+            Self::Sessions(value) => (1..=48).contains(&value),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -118,8 +136,29 @@ pub struct Snapshot {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case")]
+pub enum ProposedTaskChange {
+    Create {
+        title: String,
+    },
+    Rename {
+        id: u64,
+        expected_title: String,
+        title: String,
+    },
+    Complete {
+        id: u64,
+        expected_title: String,
+    },
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
+    ApplyTaskProposal {
+        revision: u64,
+        change: ProposedTaskChange,
+    },
     Start,
     Pause,
     Finish,
@@ -151,6 +190,34 @@ pub enum Action {
     CompleteTask {
         id: u64,
         done: bool,
+    },
+    SkipOccurrence {
+        id: u64,
+    },
+    LogFocus {
+        minutes: u16,
+        ended_utc: i64,
+        task_id: Option<u64>,
+    },
+    EditManualFocus {
+        id: u64,
+        minutes: u16,
+        ended_utc: i64,
+        task_id: Option<u64>,
+    },
+    DeleteManualFocus {
+        id: u64,
+    },
+    SetDailyGoal {
+        goal: Option<DailyGoal>,
+    },
+    SetTaskOrder {
+        order: TaskOrder,
+    },
+    MoveTask {
+        id: u64,
+        anchor: u64,
+        before: bool,
     },
     ArchiveTask {
         id: u64,
@@ -192,6 +259,12 @@ pub enum Action {
     ResetAppearance,
     SetWidgetLayout {
         layout: WidgetLayout,
+    },
+    SetCounterEffect {
+        effect: CounterEffect,
+    },
+    SetWidgetSurface {
+        surface: WidgetSurface,
     },
     SetWidgetSize {
         size: WidgetSize,
@@ -237,6 +310,7 @@ pub struct Clock {
 
 impl Engine {
     pub fn restore(mut data: Data) -> Self {
+        data.backfill_attribution();
         if data.timer.status == Status::Running {
             data.timer.status = Status::Paused;
             data.timer.recovered = true;
@@ -299,6 +373,30 @@ impl Engine {
 
     pub fn apply(&mut self, action: Action, now: Clock) -> Result<(), &'static str> {
         match action {
+            Action::ApplyTaskProposal { revision, change } => {
+                if revision != self.data.revision {
+                    return Err("invalid");
+                }
+                let (id, expected_title, action) = match change {
+                    ProposedTaskChange::Create { title } => {
+                        return self.apply(Action::AddTask { title }, now);
+                    }
+                    ProposedTaskChange::Rename {
+                        id,
+                        expected_title,
+                        title,
+                    } => (id, expected_title, Action::RenameTask { id, title }),
+                    ProposedTaskChange::Complete { id, expected_title } => {
+                        (id, expected_title, Action::CompleteTask { id, done: true })
+                    }
+                };
+                if !self.data.tasks.iter().any(|task| {
+                    task.id == id && !task.archived && !task.done && task.title == expected_title
+                }) {
+                    return Err("invalid");
+                }
+                return self.apply(action, now);
+            }
             Action::Start => self.start(now)?,
             Action::Pause => self.pause(now, false),
             Action::Finish => {
@@ -341,14 +439,39 @@ impl Engine {
             }
             Action::RenameTask { id, title } => self.task(id)?.title = task_title(&title)?,
             Action::SaveTask { id, title, details } => self.save_task(id, &title, details)?,
-            Action::CompleteTask { id, done } => {
-                self.task(id)?.done = done;
-                if done && self.data.selected == Some(id) {
-                    self.data.selected = None;
-                }
+            Action::CompleteTask { id, done } => self.complete_occurrence(id, done, false)?,
+            Action::SkipOccurrence { id } => self.complete_occurrence(id, false, true)?,
+            Action::LogFocus {
+                minutes,
+                ended_utc,
+                task_id,
+            } => self.save_manual_focus(None, minutes, ended_utc, task_id, now)?,
+            Action::EditManualFocus {
+                id,
+                minutes,
+                ended_utc,
+                task_id,
+            } => {
+                self.save_manual_focus(Some(id), minutes, ended_utc, task_id, now)?;
             }
+            Action::DeleteManualFocus { id } => {
+                let index = self.manual_session_index(id)?;
+                self.data.sessions.remove(index);
+            }
+            Action::SetDailyGoal { goal } => {
+                if goal.is_some_and(|goal| !goal.valid()) {
+                    return Err("invalid");
+                }
+                self.data.preferences.daily_goal = goal;
+            }
+            Action::SetTaskOrder { order } => self.data.preferences.task_order = order,
+            Action::MoveTask { id, anchor, before } => self.move_task(id, anchor, before)?,
             Action::ArchiveTask { id, archived } => {
-                self.task(id)?.archived = archived;
+                let task = self.task(id)?;
+                if task.skipped && !archived {
+                    return Err("invalid");
+                }
+                task.archived = archived;
                 if archived && self.data.selected == Some(id) {
                     self.data.selected = None;
                 }
@@ -385,6 +508,10 @@ impl Engine {
                 preferences.reduce_motion = false;
             }
             Action::SetWidgetLayout { layout } => self.data.preferences.widget.layout = layout,
+            Action::SetCounterEffect { effect } => {
+                self.data.preferences.appearance.counter_effect = effect
+            }
+            Action::SetWidgetSurface { surface } => self.data.preferences.widget.surface = surface,
             Action::SetWidgetSize { size } => self.data.preferences.widget.size = size,
             Action::SetWidgetPosition { position } => {
                 self.data.preferences.widget.position = position
@@ -400,7 +527,7 @@ impl Engine {
                     .data
                     .sessions
                     .iter_mut()
-                    .find(|s| s.id == id && s.phase == Phase::Focus)
+                    .find(|s| s.id == id && s.phase == Phase::Focus && !s.manual)
                     .ok_or("invalid")?;
                 entry.feedback = Some(Feedback { focus, fatigue });
             }

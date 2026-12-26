@@ -1,8 +1,10 @@
 import type { Locale } from '../contracts';
 import { ptPt } from './pt-PT';
 import { es } from './es';
+import { planning } from './planning';
 
 const pt = {
+  ...planning['pt-BR'],
   focus: 'Foco', short: 'Pausa curta', long: 'Pausa longa', tasks: 'Tarefas', rhythm: 'Meu ritmo',
   stats: 'Estatísticas', widgets: 'Widgets', settings: 'Ajustes', more: 'Mais', navigation: 'Navegação',
   local: 'Dados neste dispositivo', focusTitle: 'Seu ritmo, seu foco.', focusCaption: 'Escolha uma tarefa ou comece sem ela.',
@@ -89,7 +91,7 @@ const pt = {
   about: 'Sobre o Focivelo', versionLabel: 'Versão', whatsNew: 'Novidades desta versão', mitLicense: 'Licença MIT',
   aboutSummary: 'O Focivelo reúne um temporizador de foco, tarefas e histórico de sessões. Escolha seus intervalos e acompanhe seu ritmo. Seus dados ficam neste dispositivo.',
   projectAuthors: 'Autores', projectRepository: 'Repositório no GitHub', projectLinkError: 'Não foi possível abrir o link no navegador.',
-  releasePresentation: 'Cards de resumo mais claros, navegação refinada e atualizações pelo menu Mais.',
+  releasePresentation: 'Notas, prioridades, prazos, subtarefas e recorrência. Registre foco manual, acompanhe metas diárias e revise propostas MCP.',
   updates: 'Atualizações',
   updateCheck: 'Verificar atualizações',
   updateInstall: 'Instalar e reiniciar',
@@ -136,6 +138,7 @@ const pt = {
 };
 
 const en: Record<keyof typeof pt, string> = {
+  ...planning.en,
   focus: 'Focus', short: 'Short break', long: 'Long break', tasks: 'Tasks', rhythm: 'My rhythm',
   stats: 'Statistics', widgets: 'Widgets', settings: 'Settings', more: 'More', navigation: 'Navigation',
   local: 'Data on this device', focusTitle: 'Your rhythm, your focus.', focusCaption: 'Choose a task or start on your own.',
@@ -222,7 +225,7 @@ const en: Record<keyof typeof pt, string> = {
   about: 'About Focivelo', versionLabel: 'Version', whatsNew: 'What’s new', mitLicense: 'MIT License',
   aboutSummary: 'Focivelo brings together a focus timer, tasks, and session history. Choose your intervals and review your rhythm. Your data stays on this device.',
   projectAuthors: 'Authors', projectRepository: 'GitHub repository', projectLinkError: 'The link could not open in your browser.',
-  releasePresentation: 'Clearer summaries, refined navigation, and updates from the More menu.',
+  releasePresentation: 'Notes, priorities, due dates, subtasks, and recurring tasks. Log manual focus, track daily goals, and review MCP proposals.',
   updates: 'Updates',
   updateCheck: 'Check for updates',
   updateInstall: 'Install and restart',

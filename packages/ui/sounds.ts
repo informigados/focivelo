@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AppPort } from '../contracts';
 import { nextCue, type Cue, type CueSample } from './soundCues';
 
-export const soundPresets = ['wood', 'glass', 'chime'] as const;
+export const soundPresets = ['wood', 'glass', 'chime', 'ceramic', 'frost', 'felt'] as const;
 export type SoundPreset = typeof soundPresets[number];
 type CustomClip = { bytes: ArrayBuffer; name: string; enabled: boolean; preset?: never };
 type Clip = CustomClip | { preset: SoundPreset; enabled: boolean };
@@ -167,7 +167,13 @@ export function useSounds(enabled: boolean, current: AppPort['current']) {
     if (!timed) return;
     const { view, at } = timed;
     const { timer, sessions } = view.data;
-    const ended = timer.last_result ? sessions?.at(-1) : undefined;
+    let ended;
+    if (timer.last_result && sessions) {
+      for (let index = sessions.length - 1; index >= 0; index--) {
+        const entry = sessions[index];
+        if (entry && !entry.manual) { ended = entry; break; }
+      }
+    }
     const now: CueSample = {
       at: Date.now(), visible: !document.hidden,
       status: timer.status, phase: timer.phase, id: timer.entry?.id, started: timer.entry?.started_utc,

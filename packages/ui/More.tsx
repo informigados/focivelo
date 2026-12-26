@@ -1,11 +1,12 @@
 import license from '../../LICENSE?raw';
 import { version } from '../../package.json';
-import { BookOpen, ExternalLink, FlaskConical, GitBranch, Info, Keyboard, RefreshCw } from 'lucide-react';
+import { BookOpen, ExternalLink, FlaskConical, GitBranch, Info, Keyboard, Plug, RefreshCw } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
-import type { AppPort, ProjectLink } from '../contracts';
+import type { AppPort, Dispatch, ProjectLink, Snapshot } from '../contracts';
 import type { Strings } from '../i18n';
 import { SectionLinks } from './SectionLinks';
 import { UpdateSettings } from './UpdateSettings';
+import { McpSettings } from './McpSettings';
 
 const repository = 'https://github.com/informigados/focivelo';
 const authors = [
@@ -13,9 +14,9 @@ const authors = [
   { destination: 'alex-brito', name: 'Alex Brito', handle: 'alexbritodev', photo: '/authors/alex-brito-dev.webp' },
 ] as const;
 
-export function More({ t, web, shortcuts, openProjectLink, updates, ready }: {
+export function More({ t, web, shortcuts, openProjectLink, updates, ready, view, send }: {
   t: Strings; web: boolean; shortcuts: boolean; openProjectLink: AppPort['openProjectLink'];
-  updates: AppPort['updates']; ready: boolean;
+  updates: AppPort['updates']; ready: boolean; view: Snapshot; send: Dispatch;
 }) {
   const [linkError, setLinkError] = useState(false);
   function open(event: MouseEvent<HTMLAnchorElement>, destination: ProjectLink) {
@@ -28,7 +29,7 @@ export function More({ t, web, shortcuts, openProjectLink, updates, ready }: {
   return <>
     <SectionLinks label={t.more} sections={[
       ['more-help', t.help, BookOpen], ['more-shortcuts', t.shortcuts, Keyboard],
-      ['more-updates', t.updates, RefreshCw], ['more-science', t.science, FlaskConical], ['more-about', t.about, Info],
+      ['more-updates', t.updates, RefreshCw], ['more-mcp', t.integration, Plug], ['more-science', t.science, FlaskConical], ['more-about', t.about, Info],
     ]} />
     <section className="panel wide-panel help-panel">
       <h2 id="more-help" tabIndex={-1}>{t.help}</h2>
@@ -44,6 +45,7 @@ export function More({ t, web, shortcuts, openProjectLink, updates, ready }: {
       </dl>
     </section>
     <UpdateSettings t={t} updates={updates} ready={ready} openReleases={event => open(event, 'releases')} />
+    <McpSettings view={view} send={send} t={t} />
     <section className="panel wide-panel wide-span">
       <h2 id="more-science" tabIndex={-1}>{t.science}</h2><p>{t.scienceBody}</p>
     </section>

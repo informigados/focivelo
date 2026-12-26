@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
-import type { Backdrop, Contrast, Dispatch, Snapshot, TextScale, Theme } from '../contracts';
+import type { Backdrop, Contrast, CounterEffect, Dispatch, Snapshot, TextScale, Theme } from '../contracts';
 import type { Strings } from '../i18n';
 import { Confirm } from './Timer';
 import type { Background } from './background';
@@ -49,6 +49,11 @@ export function AppearanceSettings({ prefs, t, send, background }: {
         <label>{t.backdrop}<select value={appearance.backdrop} onChange={event => void send({ type: 'set_backdrop', backdrop: event.currentTarget.value as Backdrop })}>
           <option value="plain">{t.backdropPlain}</option><option value="soft">{t.backdropSoft}</option>
           <option value="custom" disabled={!background.url}>{t.backdropCustom}</option>
+        </select></label>
+        <label>{t.counterEffect}<select value={appearance.counter_effect}
+          onChange={event => void send({ type: 'set_counter_effect', effect: event.currentTarget.value as CounterEffect })}>
+          <option value="sweep">{t.counterSweep}</option><option value="steps">{t.counterSteps}</option>
+          <option value="fade">{t.counterFade}</option><option value="still">{t.counterStill}</option>
         </select></label>
       </div>
       {appearance.backdrop !== 'plain' && appearance.contrast === 'high' && <p className="muted">{t.highContrastBackground}</p>}

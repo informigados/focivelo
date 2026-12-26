@@ -1,5 +1,19 @@
 # 📝 Changelog
 
+## 🚀 1.3.0
+
+- Search task notes, filter by priority, and see due and overdue tasks in Today alongside planned work.
+- Manage one-level checklists and daily or weekly recurrence. Complete or skip an occurrence to make the next one available.
+- Compare estimated and recorded focus per task and see focus totals by project. History retains task and project labels after edits or deletion.
+- Log focus outside the timer, with separate labels in history and CSV. Manual entries are excluded from adaptive suggestions.
+- Correct or delete manual focus entries. Browse paginated tasks and sessions, search task details, and save a sorting order or reorder tasks manually by dragging or using the move buttons.
+- Set an optional daily goal in My Rhythm using focus minutes or completed timer sessions.
+- Choose a continuous ring, progress milestones, gentle digit fade, or a motionless counter. Motion effects respect accessibility preferences.
+- Move the mini timer by dragging its readout and choose a solid, translucent, or transparent surface. Automatic placement remembers the last position.
+- Add three original offline cues, Ceramic, Frosted Crystal, and Felt.
+- Export a local copy for MCP queries and approve task proposals through More.
+- Upgrade the SQLite and IndexedDB stores and restore earlier JSON backups.
+
 ## 🚀 1.2.0
 
 ### ✨ Added

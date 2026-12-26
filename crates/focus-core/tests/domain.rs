@@ -167,6 +167,8 @@ fn seed_rhythm(engine: &mut Engine, fatigue: u8, break_count: usize) {
             uncertain: false,
             feedback: Some(Feedback { focus: 4, fatigue }),
             after_focus: None,
+            attribution: None,
+            manual: false,
         };
         engine.data.sessions.push(session.clone());
         if (i as usize) < break_count {

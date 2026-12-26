@@ -1,5 +1,5 @@
 {
   "identifier": "widget-commands",
   "windows": ["widget"],
-  "permissions": ["allow-close-widget"]
+  "permissions": ["allow-close-widget", "core:window:allow-start-dragging"]
 }

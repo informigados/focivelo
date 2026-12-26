@@ -2,7 +2,7 @@ const storeName = 'app';
 
 export function openStorage(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('focivelo', 3);
+    const request = indexedDB.open('focivelo', 4);
     request.onupgradeneeded = event => {
       if (event.oldVersion === 0) request.result.createObjectStore(storeName);
     };

@@ -21,6 +21,10 @@ export function totals(rows: Session[]) {
   return rows.reduce((result, session) => {
     if (session.phase === 'focus') {
       result.active += session.active;
+      if (session.manual) {
+        result.manual += session.active;
+        return result;
+      }
       if (session.result === 'completed') result.completed++;
       else result.interrupted++;
       if (session.feedback) {
@@ -30,15 +34,22 @@ export function totals(rows: Session[]) {
       }
     } else if (session.result === 'completed') result.breaks++;
     return result;
-  }, { active: 0, completed: 0, interrupted: 0, breaks: 0, ratings: 0, focusRating: 0, fatigueRating: 0 });
+  }, { active: 0, manual: 0, completed: 0, interrupted: 0, breaks: 0, ratings: 0, focusRating: 0, fatigueRating: 0 });
+}
+
+function csvText(value: string | undefined) {
+  if (!value) return '';
+  const safe = /^\s*[=+@-]/.test(value) ? "'" + value : value;
+  return '"' + safe.replaceAll('"', '""') + '"';
 }
 
 export function exportSessions(rows: Session[], filename = 'focivelo-sessoes.csv') {
   const csv = [
-    'id,phase,context,method,task_id,started_utc,ended_utc,active_ms,planned_ms,result,uncertain,focus_rating,fatigue_rating',
+    'id,phase,context,method,task_id,started_utc,ended_utc,active_ms,planned_ms,result,uncertain,focus_rating,fatigue_rating,source,task,project',
     ...rows.map(row => [row.id, row.phase, row.context, row.method, row.task_id,
       new Date(row.started_utc).toISOString(), new Date(row.ended_utc).toISOString(),
-      row.active, row.planned, row.result, row.uncertain, row.feedback?.focus, row.feedback?.fatigue].join(',')),
+      row.active, row.planned, row.manual ? '' : row.result, row.uncertain, row.feedback?.focus, row.feedback?.fatigue,
+      row.manual ? 'manual' : 'timer', csvText(row.attribution?.task), csvText(row.attribution?.project ?? undefined)].join(',')),
   ].join('\r\n');
   download(filename, csv, 'text/csv;charset=utf-8');
 }

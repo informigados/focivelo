@@ -313,6 +313,9 @@ fn tray_action(app: &AppHandle, id: &str) {
     }
     drop(runtime);
     if id == "quit" {
+        if let Some(window) = app.get_webview_window("widget") {
+            widget::remember_position(&window);
+        }
         app.exit(0);
     }
 }

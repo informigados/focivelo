@@ -85,10 +85,12 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
     root.dataset.contrast = highContrast ? 'high' : 'standard';
     root.dataset.textScale = appearance?.text_scale ?? 'normal';
     root.dataset.backdrop = appearance?.backdrop ?? 'plain';
+    root.dataset.shell = mode;
+    root.dataset.counter = appearance?.counter_effect ?? 'sweep';
     root.lang = locale;
     const background = getComputedStyle(root).getPropertyValue('--bg').trim();
     if (background) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background);
-  }, [appearance, dark, highContrast, locale, preferences?.reduce_motion]);
+  }, [appearance, dark, highContrast, locale, mode, preferences?.reduce_motion]);
 
   useLayoutEffect(() => {
     if (previousPage.current !== page) heading.current?.focus();
@@ -191,7 +193,7 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
           <section className="panel"><div className="panel-head"><h2>{t.today}</h2>
             <button className="icon-button quiet" aria-label={t.stats} title={t.stats} onClick={() => go('stats')}><BarChart3 size={18} aria-hidden="true" /></button>
           </div><Daily rows={today} t={t} /></section>
-          <Tasks tasks={data.tasks} selected={data.selected} t={t} locale={locale} send={send} compact open={() => go('tasks')} />
+          <Tasks tasks={data.tasks} selected={data.selected} t={t} locale={locale} send={send} order={preferences.task_order} compact open={() => go('tasks')} />
           <section className="panel">
             <div className="panel-head"><h2>{t.rhythm}</h2>
               <button className="icon-button quiet" aria-label={t.openRhythm} title={t.openRhythm} onClick={() => go('rhythm')}><Activity size={18} aria-hidden="true" /></button>
@@ -200,9 +202,9 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
           </section>
         </div>}
       </div>}
-      {page === 'tasks' && <Tasks tasks={data.tasks} selected={data.selected} t={t} locale={locale} send={send} />}
-      {page === 'rhythm' && <><Rhythm view={view} send={send} t={t} locale={locale} /><History rows={rows.filter(row => row.context === data.context)} locale={locale} send={send} t={t} /></>}
-      {page === 'stats' && <Statistics rows={rows} locale={locale} send={send} t={t} />}
+      {page === 'tasks' && <Tasks tasks={data.tasks} sessions={rows} selected={data.selected} t={t} locale={locale} send={send} order={preferences.task_order} />}
+      {page === 'rhythm' && <><Rhythm view={view} send={send} t={t} locale={locale} /><History rows={rows.filter(row => row.context === data.context)} tasks={data.tasks} locale={locale} send={send} t={t} /></>}
+      {page === 'stats' && <Statistics rows={rows} tasks={data.tasks} locale={locale} send={send} t={t} />}
       {page === 'widgets' && <WidgetSettings preferences={preferences.widget} t={t} send={send} open={openWidget} />}
       {page === 'settings' && <>
         <Settings web={web} view={view} t={t} send={send} background={background} loginStartup={port.loginStartup} sounds={sounds} />
@@ -215,7 +217,7 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
           <button onClick={() => go('settings')}><Settings2 size={17} aria-hidden="true" />{t.settings}</button>
         </div>
         <More t={t} web={web} shortcuts={preferences.appearance.timer_shortcut} openProjectLink={port.openProjectLink}
-          updates={port.updates} ready={data.timer.status === 'ready'} />
+          updates={port.updates} ready={data.timer.status === 'ready'} view={view} send={send} />
       </>}
       </div>
     </main>

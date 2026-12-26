@@ -106,6 +106,7 @@ impl Engine {
                     && s.ended_utc <= now
                     && s.context == self.data.context
                     && s.phase == Phase::Focus
+                    && !s.manual
                     && s.planned.is_some()
                     && !s.uncertain
                     && s.feedback.is_some()

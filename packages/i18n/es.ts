@@ -1,6 +1,8 @@
 import type { Strings } from './index';
+import { planning } from './planning';
 
 export const es = {
+  ...planning.es,
   focus: 'Concentración', short: 'Pausa corta', long: 'Pausa larga', tasks: 'Tareas', rhythm: 'Mi ritmo',
   stats: 'Estadísticas', widgets: 'Widgets', settings: 'Ajustes', more: 'Más', navigation: 'Navegación',
   local: 'Datos en este dispositivo', focusTitle: 'Tu ritmo, tu concentración.', focusCaption: 'Elige una tarea o empieza sin asignar ninguna.',
@@ -87,7 +89,7 @@ export const es = {
   about: 'Acerca de Focivelo', versionLabel: 'Versión', whatsNew: 'Novedades de esta versión', mitLicense: 'Licencia MIT',
   aboutSummary: 'Focivelo reúne un temporizador de concentración, tareas e historial de sesiones. Elige tus intervalos y sigue tu ritmo. Tus datos se quedan en este dispositivo.',
   projectAuthors: 'Autores', projectRepository: 'Repositorio en GitHub', projectLinkError: 'No se pudo abrir el enlace en el navegador.',
-  releasePresentation: 'Resúmenes más claros, navegación mejorada y actualizaciones desde el menú Más.',
+  releasePresentation: 'Notas, prioridades, fechas límite, subtareas y tareas recurrentes. Registra concentración manual, sigue metas diarias y revisa propuestas MCP.',
   updates: 'Actualizaciones',
   updateCheck: 'Buscar actualizaciones',
   updateInstall: 'Instalar y reiniciar',

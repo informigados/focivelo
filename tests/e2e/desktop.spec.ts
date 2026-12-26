@@ -1,7 +1,7 @@
 import { test, expect, chromium, type Browser, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,7 +18,11 @@ let browser: Browser | undefined;
 let main: Page;
 const exec = promisify(execFile);
 
-async function nativeWindow(action: 'visible' | 'close' | 'fullscreen' | 'widget-top-right' | 'widget-pinned') {
+type NativeWindowAction = 'visible' | 'close' | 'fullscreen' | 'widget-top-right' | 'widget-pinned' | 'widget-position';
+
+async function nativeWindow(action: 'widget-position'): Promise<string>;
+async function nativeWindow(action: Exclude<NativeWindowAction, 'widget-position'>): Promise<boolean>;
+async function nativeWindow(action: NativeWindowAction): Promise<boolean | string> {
   const pid = app?.pid;
   if (!pid) throw new Error('Test application process is missing');
   const result = await exec('powershell.exe', [
@@ -51,6 +55,11 @@ public static class FociveloTestWindow {
   private static extern bool GetMonitorInfo(IntPtr h, ref MonitorInfo monitor);
   [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
   private static extern int GetWindowLong(IntPtr h, int index);
+  public static string Position(IntPtr h) {
+    Rect rect;
+    if (!GetWindowRect(h, out rect)) throw new InvalidOperationException();
+    return rect.Left + " " + rect.Top;
+  }
   public static bool IsTopmost(IntPtr h) { return (GetWindowLong(h, -20) & 8) != 0; }
   public static bool CoversMonitor(IntPtr h) {
     Rect rect;
@@ -93,9 +102,53 @@ ${{
   'fullscreen': '[FociveloTestWindow]::CoversMonitor($hwnd)',
   'widget-top-right': '[FociveloTestWindow]::IsNearTopRight($hwnd)',
   'widget-pinned': '[FociveloTestWindow]::IsTopmost($hwnd)',
+  'widget-position': '[FociveloTestWindow]::Position($hwnd)',
 }[action]}`,
   ], { windowsHide: true });
-  return result.stdout.trim() === 'True';
+  return action === 'widget-position' ? result.stdout.trim() : result.stdout.trim() === 'True';
+}
+
+async function dragWidget(page: Page, origin: string) {
+  const handle = await page.locator('.mini-readout').boundingBox();
+  if (!handle) throw new Error('Widget drag handle is missing');
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  const [left, top] = origin.split(' ').map(Number);
+  const x = Math.round(left! + (handle.x + handle.width / 2) * dpr);
+  const y = Math.round(top! + (handle.y + handle.height / 2) * dpr);
+  await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class FociveloDragTest {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct Point { public int X, Y; }
+  [DllImport("user32.dll")]
+  public static extern bool SetProcessDpiAwarenessContext(IntPtr dpi);
+  [DllImport("user32.dll")]
+  public static extern bool GetCursorPos(out Point point);
+  [DllImport("user32.dll")]
+  public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")]
+  public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+}
+'@
+$null = [FociveloDragTest]::SetProcessDpiAwarenessContext([IntPtr](-4))
+$cursor = New-Object FociveloDragTest+Point
+$null = [FociveloDragTest]::GetCursorPos([ref]$cursor)
+try {
+  $null = [FociveloDragTest]::SetCursorPos(${x}, ${y})
+  Start-Sleep -Milliseconds 100
+  [FociveloDragTest]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 250
+  foreach ($offset in 1..6) {
+    $null = [FociveloDragTest]::SetCursorPos((${x} - 12 * $offset), (${y} + 5 * $offset))
+    Start-Sleep -Milliseconds 60
+  }
+} finally {
+  [FociveloDragTest]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  $null = [FociveloDragTest]::SetCursorPos($cursor.X, $cursor.Y)
+}
+`], { windowsHide: true });
 }
 
 async function availablePort() {
@@ -304,7 +357,7 @@ test('stores locale and theme, exports data, and keeps the layout accessible and
   const buffers: Uint8Array[] = [];
   for await (const bytes of stream!) buffers.push(bytes);
   const payload = JSON.parse(Buffer.concat(buffers).toString());
-  expect(payload.schema_version).toBe(3);
+  expect(payload.schema_version).toBe(4);
   expect(payload.data.sessions).toHaveLength(1);
   expect(payload.data.tasks[0].title).toBe('Revisar capítulo');
 
@@ -493,4 +546,78 @@ test('a native break started from the widget completes and plays the selected cu
     .getByRole('button', { name: 'Focus', exact: true }).press('Enter');
   await expect(main.getByRole('status')).toContainText('Stage completed');
   await expect(main.getByRole('timer')).toHaveText('25:00');
+});
+
+test('keeps manual focus and the daily goal in SQLite across a restart', async () => {
+  const navigate = (name: string) => main.getByRole('navigation', { name: 'Navigation', exact: true })
+    .getByRole('button', { name, exact: true }).click();
+  await navigate('Statistics');
+  await main.locator('summary').getByText('Log manual focus', { exact: true }).click();
+  await main.getByRole('spinbutton', { name: 'Focus minutes', exact: true }).fill('18');
+  await main.getByRole('button', { name: 'Log manual focus', exact: true }).click();
+  await expect(main.getByText('Focus time recorded.')).toBeVisible();
+  await navigate('My rhythm');
+  await main.getByRole('combobox', { name: 'Goal type', exact: true }).selectOption('minutes');
+  await main.getByRole('spinbutton', { name: 'Goal target', exact: true }).fill('30');
+  await main.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(main.getByRole('progressbar', { name: 'Daily goal', exact: true })).toHaveAttribute('max', '30');
+  await stop();
+  await launch();
+  await navigate('My rhythm');
+  await expect(main.getByRole('progressbar', { name: 'Daily goal', exact: true })).toHaveAttribute('max', '30');
+  await expect(main.locator('.history').getByText('18 min · Manual focus')).toBeVisible();
+});
+
+test('moves every transparent mini timer layout and restores the position', async () => {
+  if (await main.locator('html').getAttribute('lang') !== 'en') {
+    await main.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    await main.getByRole('combobox', { name: 'Idioma', exact: true }).selectOption('en');
+  }
+  await main.getByRole('button', { name: 'Widgets', exact: true }).click();
+  await main.getByRole('combobox', { name: 'Screen position', exact: true }).selectOption('automatic');
+  await main.getByRole('combobox', { name: 'Mini timer surface', exact: true }).selectOption('floating');
+  const openMini = async () => {
+    const opening = main.context().waitForEvent('page');
+    await main.getByRole('button', { name: 'Open mini timer', exact: true }).last().click();
+    return opening;
+  };
+  for (const layout of ['Horizontal', 'Circular', 'Bar']) {
+    const selector = main.getByRole('radio', { name: layout, exact: true });
+    await selector.click();
+    await expect(selector).toBeChecked();
+    const mini = await openMini();
+    await expect(mini.locator('.mini')).toHaveAttribute('data-surface', 'floating');
+    await expect(mini.locator('.mini')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const from = await nativeWindow('widget-position');
+    await dragWidget(mini, from);
+    await expect.poll(() => nativeWindow('widget-position')).not.toBe(from);
+    const moved = await nativeWindow('widget-position');
+    await mini.getByRole('button', { name: 'Close mini timer' }).click();
+    await expect.poll(async () => (await readFile(join(directory, 'Focivelo-dados', 'mini-timer-position'), 'utf8')).trim()).toBe(moved);
+    const reopened = await openMini();
+    await expect(reopened.getByRole('timer')).toBeVisible();
+    expect(await nativeWindow('widget-position')).toBe(moved);
+    await reopened.getByRole('button', { name: 'Close mini timer' }).click();
+  }
+});
+
+test('reorders tasks with HTML drag and drop in WebView2', async () => {
+  if (await main.locator('html').getAttribute('lang') !== 'en') {
+    await main.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    await main.getByRole('combobox', { name: 'Idioma', exact: true }).selectOption('en');
+  }
+  await main.getByRole('button', { name: 'Tasks', exact: true }).click();
+  const add = main.getByRole('textbox', { name: 'Add task', exact: true });
+  for (const title of ['Reorder one', 'Reorder two']) {
+    await add.fill(title);
+    await add.press('Enter');
+    await expect(add).toHaveValue('');
+  }
+  await main.getByRole('combobox', { name: 'Sort tasks', exact: true }).selectOption('manual');
+  const list = main.locator('.task-list > li');
+  const one = list.filter({ has: main.getByRole('checkbox', { name: 'Reorder one' }) });
+  const two = list.filter({ has: main.getByRole('checkbox', { name: 'Reorder two' }) });
+  await two.locator('.task-grip').dragTo(one, { targetPosition: { x: 160, y: 5 } });
+  await expect.poll(async () => (await list.allTextContents()).filter(text => text.includes('Reorder')).map(text => text.match(/Reorder (one|two)/)?.[0]))
+    .toEqual(['Reorder two', 'Reorder one']);
 });

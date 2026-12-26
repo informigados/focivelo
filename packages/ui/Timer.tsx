@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Armchair, ArrowRight, Check, CirclePause, Coffee, Pin, PinOff, Play, RotateCcw, SkipForward, SlidersHorizontal, Target, X } from 'lucide-react';
-import type { Dispatch, Method, Phase, Snapshot } from '../contracts';
+import { Armchair, ArrowRight, Check, CirclePause, Coffee, Grip, Pin, PinOff, Play, RotateCcw, SkipForward, SlidersHorizontal, Target, X } from 'lucide-react';
+import type { CounterEffect, Dispatch, Method, Phase, Snapshot } from '../contracts';
 import type { Strings } from '../i18n';
 
 export const methods: Method[] = ['adaptive', 'classic', 'light', 'deep', 'free', 'custom'];
@@ -44,12 +44,21 @@ export function useClock(view: Snapshot, at: number) {
 export const timerLabel = (view: Snapshot, t: Strings) => view.data.timer.status === 'running' ? t.pause
   : view.data.timer.status === 'paused' ? t.resume : view.data.timer.phase === 'focus' ? t.startFocus : t.startBreak;
 
-function ClockRing({ ratio }: { ratio: number }) {
+function displayRatio(ratio: number, effect: CounterEffect, countUp: boolean) {
+  if (effect !== 'steps') return ratio;
+  return (countUp ? Math.floor(ratio * 4) : Math.ceil(ratio * 4)) / 4;
+}
+
+function ClockDigits({ text, effect, running }: { text: string; effect: CounterEffect; running: boolean }) {
+  return effect === 'fade' && running ? <span className="clock-fade" key={text}>{text}</span> : text;
+}
+
+function ClockRing({ ratio, effect }: { ratio: number; effect: CounterEffect }) {
   return <svg viewBox="0 0 324 324" aria-hidden="true" className="dial-art">
     <circle cx="162" cy="162" r="153" className="dial-track" />
     <circle cx="162" cy="162" r="139" className="dial-ticks" />
-    <circle cx="162" cy="162" r="153" pathLength="100" strokeDasharray={`${ratio * 100} 100`} transform="rotate(-90 162 162)" className="dial-progress" />
-    <circle cx="162" cy="9" r="4.8" className="dial-dot" transform={`rotate(${ratio * 360} 162 162)`} />
+    {effect !== 'still' && effect !== 'fade' && <circle cx="162" cy="162" r="153" pathLength="100" strokeDasharray={`${ratio * 100} 100`} transform="rotate(-90 162 162)" className="dial-progress" />}
+    {effect === 'sweep' && <circle cx="162" cy="9" r="4.8" className="dial-dot" transform={`rotate(${ratio * 360} 162 162)`} />}
   </svg>;
 }
 
@@ -63,6 +72,7 @@ export function Timer({ view, at, t, send, immersive }: { view: Snapshot; at: nu
   const [confirm, setConfirm] = useState<'reset' | 'finish' | null>(null);
   const { text, ratio } = useClock(view, at);
   const { timer, method, tasks, selected, completed_in_cycle } = view.data;
+  const effect = view.data.preferences.appearance.counter_effect;
   const ready = timer.status === 'ready';
   const running = timer.status === 'running';
   const linked = timer.entry ? timer.entry.task_id : selected;
@@ -86,10 +96,10 @@ export function Timer({ view, at, t, send, immersive }: { view: Snapshot; at: nu
       </div>
     </>}
     <div className={'dial ' + (timer.phase === 'focus' ? '' : 'break-dial')}>
-      <ClockRing ratio={ratio} />
+      <ClockRing ratio={displayRatio(ratio, effect, view.planned === null)} effect={effect} />
       <div className="dial-copy">
         <span className="phase-name">{timer.phase === 'focus' ? t.focusSession : t[timer.phase]}</span>
-        <span role="timer" aria-live="off" className="clock" data-long={text.length > 5 || undefined}>{text}</span>
+        <span role="timer" aria-live="off" className="clock" data-long={text.length > 5 || undefined}><ClockDigits text={text} effect={effect} running={running} /></span>
         {timer.phase === 'focus' && <span className="dial-task" title={task?.title}>{task?.title ?? t.focusCaption}</span>}
       </div>
     </div>
@@ -120,14 +130,17 @@ export function MiniTimer({ view, at, t, send, close, notice }: {
 }) {
   const { text, ratio } = useClock(view, at);
   const { timer, preferences } = view.data;
-  const { layout, pinned } = preferences.widget;
+  const { layout, pinned, surface } = preferences.widget;
+  const effect = preferences.appearance.counter_effect;
   const running = timer.status === 'running';
-  return <main aria-label={t.widgetTitle} className={`mini mini-${layout}${timer.phase === 'focus' ? '' : ' mini-break'}`}>
-    <div className="mini-face">
-      {layout === 'circular' && <ClockRing ratio={ratio} />}
+  const amount = displayRatio(ratio, effect, view.planned === null);
+  return <main aria-label={t.widgetTitle} data-surface={surface} className={`mini mini-${layout}${timer.phase === 'focus' ? '' : ' mini-break'}`}>
+    <div className="mini-face" data-tauri-drag-region title={t.widgetDrag}>
+      {layout === 'circular' && <ClockRing ratio={amount} effect={effect} />}
       {layout === 'horizontal' && <img src="/brand/icone-app.svg" width="40" height="40" alt="" />}
       <div className="mini-readout">
-        <small>{t[timer.phase]}</small><strong role="timer" aria-live="off">{text}</strong>
+        <small><Grip size={12} aria-hidden="true" />{t[timer.phase]}</small>
+        <strong role="timer" aria-live="off"><ClockDigits text={text} effect={effect} running={running} /></strong>
       </div>
     </div>
     <div className="mini-actions">
@@ -141,7 +154,7 @@ export function MiniTimer({ view, at, t, send, close, notice }: {
       <button className="icon-button" aria-label={t.closeWidget} title={t.closeWidget} onClick={close}><X size={17} aria-hidden="true" /></button>
     </div>
     {layout === 'bar' && <svg aria-hidden="true" className="mini-progress" viewBox="0 0 100 2" preserveAspectRatio="none">
-      <rect width="100" height="2" /><rect width={ratio * 100} height="2" />
+      <rect width="100" height="2" />{(effect === 'sweep' || effect === 'steps') && <rect width={amount * 100} height="2" />}
     </svg>}
     <p className={layout === 'bar' ? 'sr-only' : 'mini-status'} role="status">
       {timer.last_result && `${t[timer.last_result]}. `}

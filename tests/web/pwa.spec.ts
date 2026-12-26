@@ -19,7 +19,7 @@ test('upgrades IndexedDB from the previous version and keeps existing tasks', as
   }));
   await open(page);
   await expect(page.getByRole('checkbox', { name: 'Tarefa antiga' })).toBeVisible();
-  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).find(db => db.name === 'focivelo')?.version)).toBe(3);
+  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).find(db => db.name === 'focivelo')?.version)).toBe(4);
 });
 
 test('loads the app, fonts and Rust engine offline and persists tasks after reload', async ({ page, context }) => {
@@ -62,7 +62,7 @@ test('restores a JSON backup and retains it in IndexedDB', async ({ page }) => {
   const chunks: Buffer[] = [];
   for await (const chunk of await download.createReadStream()) chunks.push(chunk);
   const backup = JSON.parse(Buffer.concat(chunks).toString());
-  expect(backup.schema_version).toBe(3);
+  expect(backup.schema_version).toBe(4);
   backup.data.tasks[0].title = 'Tarefa restaurada';
   await page.getByLabel('Restaurar backup JSON', { exact: true }).setInputFiles({
     name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),

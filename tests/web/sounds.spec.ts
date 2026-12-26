@@ -64,11 +64,14 @@ test('imports and previews local timer sounds, remembers settings, and does not 
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
   await expect(enable).toBeChecked();
   await expect(volume).toHaveValue('60');
-  const offlinePreset = await page.evaluate(async () => {
-    const response = await fetch('/sounds/glass.wav');
-    return response.ok && (await response.arrayBuffer()).byteLength > 44;
+  const offlinePresets = await page.evaluate(async () => {
+    return Promise.all(['glass', 'ceramic', 'frost', 'felt'].map(async name => {
+      const response = await fetch('/sounds/' + name + '.wav');
+      const wave = await response.arrayBuffer();
+      return response.ok && wave.byteLength > 44 && new DataView(wave).getUint32(0) === 0x52494646;
+    }));
   });
-  expect(offlinePreset).toBe(true);
+  expect(offlinePresets).toEqual([true, true, true, true]);
   await page.getByRole('button', { name: 'Foco', exact: true }).click();
   await page.getByRole('button', { name: 'Iniciar foco' }).click();
   await expect(root).toHaveAttribute('data-test-audio-attempts', '1');

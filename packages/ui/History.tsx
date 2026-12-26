@@ -1,8 +1,11 @@
-import { useState } from 'react';
-import { Armchair, ChevronDown, CircleCheck, Coffee, Save, Target, Timer, type LucideIcon } from 'lucide-react';
-import type { Dispatch, Locale, Session } from '../contracts';
+import { useRef, useState } from 'react';
+import { Armchair, CircleCheck, Coffee, Save, Target, Timer, Trash2, type LucideIcon } from 'lucide-react';
+import type { Dispatch, Locale, Session, Task } from '../contracts';
 import type { Strings } from '../i18n';
 import { dayOffset, duration, totals } from './format';
+import { Confirm } from './Timer';
+import { ManualFocus } from './ManualFocus';
+import { Pagination } from './Pagination';
 import './indicators.css';
 
 export function MetricCard({ label, value, icon: Icon, breakAccent = false, note = false }: {
@@ -42,12 +45,16 @@ export function WeekBars({ rows, locale, t }: { rows: Session[]; locale: Locale;
   </ul>;
 }
 
-export function History({ rows, locale, send, t }: { rows: Session[]; locale: Locale; send: Dispatch; t: Strings }) {
+export function History({ rows, tasks, locale, send, t }: { rows: Session[]; tasks: Task[]; locale: Locale; send: Dispatch; t: Strings }) {
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
-  const [limit, setLimit] = useState(20);
-  return <section className="panel wide-panel"><h2>{t.history}</h2>
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(rows.length / 20));
+  const current = Math.min(page, pages - 1);
+  const [remove, setRemove] = useState<Session | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  return <section className="panel wide-panel"><h2 ref={heading} tabIndex={-1}>{t.history}</h2>
     {rows.length === 0 ? <p className="empty">{t.noSessions}</p> : <ul className="history">
-      {rows.slice().sort((a, b) => b.ended_utc - a.ended_utc || b.id - a.id).slice(0, limit).map(row => {
+      {rows.slice().sort((a, b) => b.ended_utc - a.ended_utc || b.id - a.id).slice(current * 20, (current + 1) * 20).map(row => {
         const PhaseIcon = phaseIcons[row.phase];
         return <li key={row.id}>
           <div className="history-summary">
@@ -55,11 +62,18 @@ export function History({ rows, locale, send, t }: { rows: Session[]; locale: Lo
               <PhaseIcon size={16} aria-hidden="true" />{t[row.phase]}
             </strong>
             <div className="history-session-meta">
-              <span>{duration(row.active, t)} · {t[row.result]}</span>
+              <span>{duration(row.active, t)} · {row.manual ? t.manualFocus : t[row.result]}</span>
               <time dateTime={new Date(row.ended_utc).toISOString()}>{date.format(row.ended_utc)}</time>
             </div>
           </div>
-          {row.phase === 'focus' && <details><summary>{t.feedback}{row.feedback ? ` · ${row.feedback.focus}/5 · ${row.feedback.fatigue}/5` : ''}</summary>
+          {row.attribution && <p className="muted">{row.attribution.task}{row.attribution.project && ` · ${row.attribution.project}`}</p>}
+          {row.manual && <details><summary>{t.editManual}</summary>
+            <ManualFocus tasks={tasks} t={t} send={send} entry={row} />
+            <button type="button" onClick={event => { event.currentTarget.focus(); setRemove(row); }}>
+              <Trash2 size={16} aria-hidden="true" />{t.deleteManual}
+            </button>
+          </details>}
+          {row.phase === 'focus' && !row.manual && <details><summary>{t.feedback}{row.feedback ? ` · ${row.feedback.focus}/5 · ${row.feedback.fatigue}/5` : ''}</summary>
             <form className="fields" onSubmit={async e => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
@@ -73,7 +87,9 @@ export function History({ rows, locale, send, t }: { rows: Session[]; locale: Lo
         </li>;
       })}
     </ul>}
-    {rows.length > limit && <button onClick={() => setLimit(limit + 20)}><ChevronDown size={17} aria-hidden="true" />{t.showMoreSessions}</button>}
+    <Pagination page={current} pages={pages} change={setPage} t={t} />
+    {remove && <Confirm title={t.deleteManual} text={t.deleteManualPrompt} t={t} onClose={() => setRemove(null)}
+      onAccept={() => void send({ type: 'delete_manual_focus', id: remove.id }).then(ok => { if (ok) heading.current?.focus(); })} />}
   </section>;
 }
 

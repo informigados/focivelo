@@ -8,7 +8,7 @@ use std::{
 };
 
 type StorageResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
-const DATABASE_VERSION: u32 = 3;
+const DATABASE_VERSION: u32 = 4;
 
 pub struct Store {
     db: Connection,
@@ -111,6 +111,14 @@ impl Store {
         Ok(())
     }
 
+    fn remove_session(&mut self, data: &Data, id: u64) -> StorageResult<()> {
+        let tx = self.db.transaction()?;
+        Self::write_state(&tx, data)?;
+        tx.execute("DELETE FROM sessions WHERE id = ?1", [i64::try_from(id)?])?;
+        tx.commit()?;
+        Ok(())
+    }
+
     fn write_state(tx: &rusqlite::Transaction<'_>, data: &Data) -> StorageResult<()> {
         let mut state = data.clone();
         state.sessions.clear();
@@ -140,10 +148,13 @@ pub struct Runtime {
 impl Runtime {
     pub fn open(path: &Path) -> StorageResult<Self> {
         let mut store = Store::open(path)?;
-        let data = store.load()?;
+        let mut data = store.load()?;
+        let attributed = data.backfill_attribution();
         let revision = data.revision;
         let engine = Engine::restore(data);
-        if engine.data.revision != revision {
+        if attributed {
+            store.replace(&engine.data)?;
+        } else if engine.data.revision != revision {
             store.save(&engine.data, None)?;
         }
         Ok(Self { store, engine })
@@ -190,8 +201,12 @@ impl Runtime {
             Action::DeleteTask { id } => Some(*id),
             _ => None,
         };
-        let feedback_id = match &action {
-            Action::Rate { id, .. } => Some(*id),
+        let edited_session = match &action {
+            Action::Rate { id, .. } | Action::EditManualFocus { id, .. } => Some(*id),
+            _ => None,
+        };
+        let removed_session = match &action {
+            Action::DeleteManualFocus { id } => Some(*id),
             _ => None,
         };
         next.apply(action, now)?;
@@ -207,8 +222,13 @@ impl Runtime {
                 .save(&next.data, detached)
                 .map_err(|_| "storage")?;
             self.engine = next;
+        } else if let Some(id) = removed_session {
+            self.store
+                .remove_session(&next.data, id)
+                .map_err(|_| "storage")?;
+            self.engine = next;
         } else {
-            let session = feedback_id.or_else(|| next.data.sessions.get(previous).map(|s| s.id));
+            let session = edited_session.or_else(|| next.data.sessions.get(previous).map(|s| s.id));
             self.commit(next, session)?;
         }
         Ok(self.snapshot(now))

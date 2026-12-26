@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { BatteryLow, CalendarCheck, CircleCheck, CirclePause, Coffee, FileSpreadsheet, MessageSquareText, Target, Timer } from 'lucide-react';
-import type { Dispatch, Locale, Session } from '../contracts';
+import { BatteryLow, CalendarCheck, CircleCheck, CirclePause, Coffee, FileSpreadsheet, Folder, MessageSquareText, Target, Timer } from 'lucide-react';
+import type { Dispatch, Locale, Session, Task } from '../contracts';
 import type { Strings } from '../i18n';
 import { dateValue, dayOffset, duration, exportSessions, totals } from './format';
 import { History, MetricCard } from './History';
+import { ManualFocus } from './ManualFocus';
 
 const daysByPreset = { today: 1, week: 7, month: 30 };
 type Preset = keyof typeof daysByPreset | 'custom';
@@ -31,7 +32,7 @@ function sessionsIn(rows: Session[], period: Period) {
   return rows.filter(session => session.ended_utc >= +period.start && session.ended_utc < end);
 }
 
-export function Statistics({ rows, locale, send, t }: { rows: Session[]; locale: Locale; send: Dispatch; t: Strings }) {
+export function Statistics({ rows, tasks, locale, send, t }: { rows: Session[]; tasks: Task[]; locale: Locale; send: Dispatch; t: Strings }) {
   const [preset, setPreset] = useState<Preset>('today');
   const [custom, setCustom] = useState<Period>();
   const [compare, setCompare] = useState(false);
@@ -119,10 +120,38 @@ export function Statistics({ rows, locale, send, t }: { rows: Session[]; locale:
         </div>
       </>}
       <p className="muted stats-caption">{t.selfReported}</p>
+      {present.manual > 0 && <p className="muted">{t.timerFocus} {duration(present.active - present.manual, t)} · {t.manualFocus} {duration(present.manual, t)}</p>}
       <div className="actions stats-actions">
         <button type="button" onClick={() => exportSessions(current, 'focivelo-periodo.csv')}><FileSpreadsheet size={17} aria-hidden="true" />{t.exportPeriod}</button>
       </div>
+      <details className="task-details">
+        <summary>{t.logFocus}</summary>
+        <ManualFocus tasks={tasks} t={t} send={send} />
+      </details>
+      <ProjectFocus rows={current} locale={locale} t={t} />
     </section>
-    <History key={`${+selected.start}/${selected.days}`} rows={current} locale={locale} send={send} t={t} />
+    <History key={`${+selected.start}/${selected.days}`} rows={current} tasks={tasks} locale={locale} send={send} t={t} />
   </>;
+}
+
+function ProjectFocus({ rows, locale, t }: { rows: Session[]; locale: Locale; t: Strings }) {
+  const projects = new Map<string, { name: string; active: number; manual: number }>();
+  for (const session of rows) {
+    if (session.phase !== 'focus') continue;
+    const name = session.attribution?.project ?? '';
+    const key = name.toLowerCase();
+    const value = projects.get(key) ?? { name, active: 0, manual: 0 };
+    value.active += session.active;
+    if (session.manual) value.manual += session.active;
+    projects.set(key, value);
+  }
+  if (!projects.size) return null;
+  const ordered = [...projects.values()].sort((a, b) => b.active - a.active || a.name.localeCompare(b.name, locale));
+  return <details className="task-details">
+    <summary>{t.projectFocus}</summary>
+    <dl className="project-focus-list">{ordered.map(({ name, active, manual }) => <div key={name}>
+      <dt><Folder size={16} aria-hidden="true" />{name || t.noProject}</dt>
+      <dd>{duration(active, t)}{manual > 0 && <small> · {t.manualFocus} {duration(manual, t)}</small>}</dd>
+    </div>)}</dl>
+  </details>;
 }

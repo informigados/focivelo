@@ -144,3 +144,142 @@ test('tracks weekly goals by context and identifies a steady rhythm from feedbac
   await expect(focusDays).toHaveAttribute('max', '4');
   await checkNarrowView(page);
 });
+
+test('plans recurring work, records manual focus, and reviews offline MCP changes', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.clock.setFixedTime(new Date('2028-02-28T14:15:00Z'));
+  await page.goto('/');
+  await expect(page.getByRole('timer')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Tarefas', exact: true }).click();
+  const add = page.getByRole('textbox', { name: 'Adicionar tarefa' });
+  await add.fill('Revisar o capítulo');
+  await add.press('Enter');
+  await page.getByRole('button', { name: 'Editar Revisar o capítulo' }).click();
+  await page.getByLabel('Projeto', { exact: true }).fill('Estudos');
+  await page.getByLabel('Prazo', { exact: true }).fill('2028-02-28');
+  await page.getByLabel('Estimativa (min)', { exact: true }).fill('25');
+  await page.getByRole('combobox', { name: 'Prioridade', exact: true }).last().selectOption('high');
+  await page.getByRole('combobox', { name: 'Repetição', exact: true }).selectOption('daily');
+  await page.getByLabel('Notas', { exact: true }).fill('Consultar o material da biblioteca');
+  await page.getByRole('button', { name: 'Adicionar subtarefa' }).click();
+  await page.getByRole('textbox', { name: 'Subtarefas 1' }).fill('Ler o resumo');
+  await page.getByRole('checkbox', { name: 'Subtarefa concluída 1' }).check();
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.getByRole('button', { name: 'Hoje', exact: true }).click();
+  await expect(page.getByText('Vence hoje')).toBeVisible();
+  await page.getByRole('searchbox').fill('biblioteca');
+  await expect(page.getByRole('checkbox', { name: 'Revisar o capítulo' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Revisar o capítulo' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Revisar o capítulo' })).toBeChecked();
+  await page.getByRole('button', { name: 'Caixa de entrada' }).click();
+  await expect(page.getByText('Subtarefas 0/1')).toBeVisible();
+  await expect(page.locator('time[datetime="2028-02-29"]')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Mais', exact: true }).click();
+  const snapshotFile = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar dados para MCP' }).click();
+  const chunks: Buffer[] = [];
+  for await (const chunk of await (await snapshotFile).createReadStream()) chunks.push(chunk);
+  const state = JSON.parse(Buffer.concat(chunks).toString());
+  expect(state.tasks).toHaveLength(2);
+  expect(state.tasks[0].notes).toBeUndefined();
+  const longTitle = 'Tarefa revisada com um título longo para testar o tamanho da lista de tarefas disponível em telas pequenas';
+  const file = { name: 'proposal.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+    format: 'focivelo-mcp-proposal', version: 1, revision: state.revision, change: { operation: 'create', title: longTitle },
+  })) };
+  const input = page.locator('.mcp-panel input[type="file"]');
+  await input.setInputFiles(file);
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  await input.setInputFiles(file);
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText('Alteração aplicada.')).toBeVisible();
+  await input.setInputFiles(file);
+  await expect(page.getByText('Os dados mudaram.', { exact: false })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Estatísticas', exact: true }).first().click();
+  await page.locator('summary').getByText('Registrar foco manual', { exact: true }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByLabel('Minutos de foco', { exact: true }).fill('15');
+  await page.getByRole('combobox', { name: 'Nome da tarefa', exact: true }).selectOption(String(state.tasks[0].id));
+  await page.getByRole('button', { name: 'Registrar foco manual', exact: true }).click();
+  await expect(page.getByText('Tempo de foco registrado.')).toBeVisible();
+  await page.getByText('Foco por projeto', { exact: true }).click();
+  await expect(page.locator('.project-focus-list').getByText('Estudos')).toBeVisible();
+  const csv = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar CSV do período', exact: true }).click();
+  const csvChunks: Buffer[] = [];
+  for await (const chunk of await (await csv).createReadStream()) csvChunks.push(chunk);
+  expect(Buffer.concat(csvChunks).toString()).toContain('manual,"Revisar o capítulo","Estudos"');
+
+  await page.getByRole('button', { name: 'Meu ritmo', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Tipo de meta', exact: true }).selectOption('minutes');
+  await page.getByLabel('Valor da meta', { exact: true }).fill('30');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByRole('progressbar', { name: 'Meta diária' })).toHaveAttribute('value', '15');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  const entry = page.locator('.history > li').filter({ hasText: '15 min · Foco manual' });
+  await entry.locator('summary').click();
+  await entry.getByRole('spinbutton', { name: 'Minutos de foco' }).fill('20');
+  await entry.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByRole('progressbar', { name: 'Meta diária' })).toHaveAttribute('value', '20');
+  const updated = page.locator('.history > li').filter({ hasText: '20 min · Foco manual' });
+  await updated.getByRole('button', { name: 'Excluir registro manual' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByRole('progressbar', { name: 'Meta diária' })).toHaveAttribute('value', '0');
+
+  await page.getByRole('button', { name: 'Tarefas', exact: true }).click();
+  const quickAdd = page.getByRole('textbox', { name: 'Adicionar tarefa' });
+  await quickAdd.fill('A primeira tarefa');
+  await quickAdd.press('Enter');
+  await expect(page.getByRole('checkbox', { name: 'A primeira tarefa' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Ordenar tarefas' }).selectOption('title');
+  await expect(page.locator('.task-list > li').first().getByRole('checkbox', { name: 'A primeira tarefa' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Tarefas', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Ordenar tarefas' })).toHaveValue('title');
+});
+
+test('reorders tasks by drag and buttons across pages and searches the whole list', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await open(page);
+  await page.getByRole('button', { name: 'Tarefas', exact: true }).click();
+  const add = page.getByRole('textbox', { name: 'Adicionar tarefa' });
+  for (let index = 1; index <= 13; index++) {
+    await add.fill('Item ' + index);
+    await add.press('Enter');
+    await expect(add).toHaveValue('');
+  }
+  await page.getByRole('combobox', { name: 'Ordenar tarefas' }).selectOption('manual');
+  await page.getByRole('combobox', { name: 'Itens por página' }).selectOption('10');
+  const rows = page.locator('.task-list > li');
+  await expect(rows).toHaveCount(10);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await rows.nth(1).locator('.task-grip').dragTo(rows.first(), { targetPosition: { x: 160, y: 5 } });
+  await expect(rows.first().getByRole('checkbox', { name: 'Item 2', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Próxima página', exact: true }).click();
+  await expect(rows).toHaveCount(3);
+  await page.getByRole('button', { name: 'Mover para cima · Item 11', exact: true }).click();
+  await expect(page.getByText('Página 1 de 2', { exact: true })).toBeVisible();
+  await expect(rows.last().getByRole('checkbox', { name: 'Item 11', exact: true })).toBeVisible();
+  await page.getByRole('searchbox').fill('Item 13');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first().getByRole('checkbox', { name: 'Item 13' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Tarefas', exact: true }).click();
+  await expect(rows.first().getByRole('checkbox', { name: 'Item 2', exact: true })).toBeVisible();
+});
+
+test('paginates the session history without changing the totals', async ({ page }) => {
+  await open(page);
+  const sessions = Array.from({ length: 21 }, (_, index) => focus(index + 1, '2026-12-25T15:00:00Z'));
+  await restoreHistory(page, sessions);
+  await page.getByRole('button', { name: 'Meu ritmo', exact: true }).click();
+  const rows = page.locator('.history > li');
+  await expect(rows).toHaveCount(20);
+  await page.getByRole('button', { name: 'Próxima página', exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await page.getByRole('button', { name: 'Página anterior', exact: true }).click();
+  await expect(rows).toHaveCount(20);
+});

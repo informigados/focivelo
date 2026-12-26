@@ -1,4 +1,5 @@
 use focus_core::{Locale, WidgetLayout, WidgetPosition, WidgetPreferences, WidgetSize};
+use std::{fs, path::PathBuf};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
@@ -39,15 +40,25 @@ pub fn open(
             .title(title(locale))
             .inner_size(width, height)
             .min_inner_size(246.0, 84.0)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
             .always_on_top(prefs.pinned)
             .visible(false);
     if prefs.position == WidgetPosition::Automatic {
         builder = builder.center();
     }
     let window = builder.build()?;
+    if prefs.position == WidgetPosition::Automatic {
+        restore_position(&window);
+    }
     window.on_window_event({
         let handle = app.clone();
+        let widget = window.clone();
         move |event| {
+            if matches!(event, WindowEvent::CloseRequested { .. }) {
+                remember_position(&widget);
+            }
             if matches!(event, WindowEvent::Destroyed) {
                 let _ = handle.emit_to("main", "widget-closed", ());
             }
@@ -58,6 +69,42 @@ pub fn open(
     }
     window.show()?;
     window.set_focus()
+}
+
+fn position_file(app: &AppHandle) -> Option<PathBuf> {
+    Some(crate::data_path(app).ok()?.join("mini-timer-position"))
+}
+
+pub fn remember_position(window: &WebviewWindow) {
+    if let (Some(path), Ok(position)) =
+        (position_file(window.app_handle()), window.outer_position())
+    {
+        let _ = fs::write(path, format!("{} {}", position.x, position.y));
+    }
+}
+
+fn restore_position(window: &WebviewWindow) {
+    let Some(saved) =
+        position_file(window.app_handle()).and_then(|path| fs::read_to_string(path).ok())
+    else {
+        return;
+    };
+    let Some((x, y)) = saved
+        .split_once(' ')
+        .and_then(|(x, y)| Some((x.parse::<i32>().ok()?, y.parse::<i32>().ok()?)))
+    else {
+        return;
+    };
+    if let (Ok(Some(monitor)), Ok(size)) = (
+        window.monitor_from_point(f64::from(x), f64::from(y)),
+        window.outer_size(),
+    ) {
+        let area = monitor.work_area();
+        let _ = window.set_position(PhysicalPosition::new(
+            clamp_position(x, area.position.x, area.size.width, size.width),
+            clamp_position(y, area.position.y, area.size.height, size.height),
+        ));
+    }
 }
 
 pub fn sync(app: &AppHandle, before: WidgetPreferences, after: WidgetPreferences) {
@@ -156,9 +203,13 @@ fn anchor(start: i32, extent: u32, window: u32, margin: u32, far: bool) -> i32 {
     (i64::from(start) + i64::from(offset)).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
 }
 
+fn clamp_position(requested: i32, start: i32, extent: u32, window: u32) -> i32 {
+    requested.clamp(start, anchor(start, extent, window, 0, true))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::anchor;
+    use super::{anchor, clamp_position};
 
     #[test]
     fn positions_use_the_available_rect_even_with_negative_monitors_or_oversized_windows() {
@@ -166,5 +217,8 @@ mod tests {
         assert_eq!(anchor(-1920, 1920, 400, 12, true), -412);
         assert_eq!(anchor(240, 200, 500, 12, true), 240);
         assert_eq!(anchor(0, 405, 400, 12, false), 5);
+        assert_eq!(clamp_position(-30, -1920, 1920, 400), -400);
+        assert_eq!(clamp_position(-600, -1920, 1920, 400), -600);
+        assert_eq!(clamp_position(100, 0, 300, 450), 0);
     }
 }

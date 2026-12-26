@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { CalendarCheck, Check, Coffee, Equal, Eye, RotateCcw, Save, Target, Undo2 } from 'lucide-react';
-import type { Context, Dispatch, Locale, Session, Snapshot, WeeklyGoals } from '../contracts';
+import type { Context, DailyGoal, Dispatch, Locale, Session, Snapshot, WeeklyGoals } from '../contracts';
 import type { Strings } from '../i18n';
 import { dateValue, dayOffset } from './format';
 import { Confirm } from './Timer';
@@ -66,6 +66,37 @@ function Goals({ goals, rows, context, locale, send, t }: {
   </section>;
 }
 
+function Daily({ goal, rows, send, t }: { goal: DailyGoal | null; rows: Session[]; send: Dispatch; t: Strings }) {
+  const [unit, setUnit] = useState<DailyGoal['unit'] | ''>(goal?.unit ?? '');
+  const now = new Date();
+  const start = +dayOffset(0, now);
+  const today = rows.filter(row => row.phase === 'focus' && !row.uncertain && row.ended_utc >= start && row.ended_utc <= +now);
+  const progress = goal?.unit === 'sessions' ? today.filter(row => !row.manual && row.result === 'completed').length
+    : Math.floor(today.reduce((sum, row) => sum + row.active, 0) / 60_000);
+  return <section className="panel wide-panel">
+    <div className="panel-head"><h2>{t.dailyGoal}</h2><Target size={19} aria-hidden="true" /></div>
+    <p className="muted">{t.dailyGoalHelp}</p>
+    {goal && <div className="daily-progress">
+      <progress aria-label={t.dailyGoal} max={goal.target} value={Math.min(progress, goal.target)} />
+      <strong>{progress} / {goal.target} {goal.unit === 'minutes' ? t.min : t.goalSessions.toLocaleLowerCase()}</strong>
+    </div>}
+    <form className="fields daily-goal" onSubmit={event => {
+      event.preventDefault();
+      const target = Number(new FormData(event.currentTarget).get('target'));
+      void send({ type: 'set_daily_goal', goal: unit ? { unit, target } : null });
+    }}>
+      <label>{t.goalUnit}<select value={unit} onChange={event => setUnit(event.currentTarget.value as typeof unit)}>
+        <option value="">{t.goalOff}</option>
+        <option value="minutes">{t.focusMinutes}</option>
+        <option value="sessions">{t.goalSessions}</option>
+      </select></label>
+      {unit && <label>{t.goalTarget}<input key={unit} name="target" type="number" min={1} max={unit === 'minutes' ? 1440 : 48}
+        required defaultValue={unit === goal?.unit ? goal.target : ''} /></label>}
+      <button type="submit"><Save size={17} aria-hidden="true" />{t.save}</button>
+    </form>
+  </section>;
+}
+
 export function Rhythm({ view, send, t, locale }: { view: Snapshot; send: Dispatch; t: Strings; locale: Locale }) {
   const { preferences, context, timer, rhythms, sessions } = view.data;
   const { suggestion, rhythm_status: status, adaptive_plan: plan } = view;
@@ -120,5 +151,6 @@ export function Rhythm({ view, send, t, locale }: { view: Snapshot; send: Dispat
         onAccept={() => void send({ type: 'reset_rhythm' })} />}
     </section>
     <Goals goals={profile?.goals ?? emptyGoals} rows={sessions ?? []} context={context} locale={locale} send={send} t={t} />
+    <Daily key={JSON.stringify(preferences.daily_goal)} goal={preferences.daily_goal} rows={sessions ?? []} send={send} t={t} />
   </>;
 }

@@ -31,6 +31,7 @@ fn restore_replaces_rows_and_keeps_local_opt_ins_and_revision() {
                 project: Some("Estudo".into()),
                 tags: vec!["Revisão".into()],
                 estimate_minutes: Some(30),
+                ..TaskDetails::default()
             },
         },
         0,
