@@ -206,26 +206,17 @@ mod windows {
                 fs::read(directory.join(format!("Focivelo_{version}_x64-setup.exe"))).unwrap();
             let config: serde_json::Value =
                 serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+            let mut context = mock_context(noop_assets());
+            context
+                .config_mut()
+                .plugins
+                .0
+                .insert("updater".into(), config["plugins"]["updater"].clone());
             let app = mock_builder()
-                .plugin(
-                    tauri_plugin_updater::Builder::new()
-                        .pubkey(config["plugins"]["updater"]["pubkey"].as_str().unwrap())
-                        .build(),
-                )
-                .build(mock_context(noop_assets()))
+                .plugin(tauri_plugin_updater::Builder::new().build())
+                .build(context)
                 .unwrap();
-            let updater = app
-                .updater_builder()
-                .endpoints(vec![
-                    config["plugins"]["updater"]["endpoints"][0]
-                        .as_str()
-                        .unwrap()
-                        .parse()
-                        .unwrap(),
-                ])
-                .unwrap()
-                .build()
-                .unwrap();
+            let updater = app.updater().unwrap();
             let update = updater.restore_update(manifest.clone()).unwrap().unwrap();
             assert!(official_installer(&update.download_url, version));
             update.verify(&bytes).unwrap();

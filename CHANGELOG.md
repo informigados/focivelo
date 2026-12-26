@@ -10,7 +10,7 @@
 
 - The Today cards and Statistics add matching icons and clearer emphasis for each metric. My Rhythm separates focus and break goals with labelled indicators and dividers.
 - Session history distinguishes focus from breaks, with improved readability at small widths and larger text sizes.
-- Hosted Windows CI exercises the packaged desktop app through Windows UI Automation. The complete Playwright desktop suite remains available on Windows with working WebView2 DevTools.
+- Hosted Windows CI exercises the desktop app through Windows UI Automation and builds the installer and portable packages. The complete Playwright desktop suite remains available on Windows with working WebView2 DevTools.
 
 ## 🚀 1.1.0
 

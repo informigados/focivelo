@@ -96,6 +96,22 @@ try {
     $handle = Wait-ForMainWindow $app
     $null = Wait-ForButton $handle 'Continuar'
     Write-Output 'Windows smoke passed: native WebView, timer controls, SQLite recovery, and system tray.'
+} catch {
+    if ($app -and !$app.HasExited) {
+        $app.Refresh()
+        Write-Output "Process session: $($app.SessionId). Window: $($app.MainWindowTitle)."
+        Write-Output "Portable database exists: $(Test-Path -LiteralPath (Join-Path $fixture 'Focivelo-dados/focivelo.sqlite3'))."
+        if ($app.MainWindowHandle -ne [IntPtr]::Zero) {
+            try {
+                $root = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+                $nodes = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+                $nodes | Select-Object -First 25 | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) $($_.Current.Name)" }
+            } catch {
+                Write-Output "Could not read the Windows accessibility tree: $($_.Exception.Message)"
+            }
+        }
+    }
+    throw
 } finally {
     if ($app) {
         if (!$app.HasExited) { $app.Kill(); $null = $app.WaitForExit(5000) }

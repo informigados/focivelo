@@ -45,8 +45,9 @@ Include the app version or commit, the operating system, the browser or WebView 
 
 - Keep the change focused. Explain its behavior and how you verified it.
 - Add a regression test when changing timer state, storage, migrations, imports, or recommendations.
-- Preserve the approval step for rhythm changes and update both locales when changing visible text.
+- Preserve the approval step for rhythm changes and update all four locales when changing visible text.
 - Record user-facing changes under **Unreleased** in the [changelog](CHANGELOG.md).
+- Stage only the files relevant to your change. Inspect `git diff --cached` and run `npm run check:public-tree` before committing. Keep local builds, test captures, private design material, credentials, and user data out of Git.
 
 ## 📦 Windows release artifacts
 
@@ -60,8 +61,7 @@ node scripts/windows-update-manifest.mjs target/release/bundle/nsis/Focivelo_1.2
 
 Use the installer filename for the version being released. Upload the installer, its `.sig`, `latest.json`, the portable ZIP, and the SHA-256 checksums to the same stable GitHub release. Publish the draft after confirming the files and testing the installed upgrade path. The update signature authenticates the installer for Focivelo. Windows publisher authentication uses Authenticode separately.
 
-Hosted Windows CI launches the packaged build and tests the timer, persisted state, and tray through Windows UI Automation. Run `npm run test:e2e` with `FOCIVELO_TEST_EXE` pointing to the intended executable on an interactive Windows machine with working WebView2 DevTools for the full native suite. Set `FOCIVELO_SIGNED_ARTIFACTS` to the folder containing the signed installer and `latest.json` and run `cargo test -p focivelo signed_release_artifacts -- --ignored` to verify the prepared release signature.
-- Stage only the files relevant to your change. Inspect `git diff --cached` and run `npm run check:public-tree` before committing. Keep local builds, test captures, private design material, credentials, and user data out of Git.
+Hosted Windows CI tests the timer, persisted state, and tray in the debug build through Windows UI Automation, then builds the release packages. Run `npm run test:e2e` with `FOCIVELO_TEST_EXE` pointing to the packaged executable on an interactive Windows machine with working WebView2 DevTools for the full native suite. Set `FOCIVELO_SIGNED_ARTIFACTS` to the folder containing the signed installer and `latest.json` and run `cargo test -p focivelo signed_release_artifacts -- --ignored` to verify the prepared release signature.
 
 ## 📄 License
 

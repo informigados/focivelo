@@ -22,7 +22,7 @@
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc1QzUwMzk4NjhEMkI0QTkKUldTcHROSm9tQVBGZFh0blo1RHBOaEV2WEwvdVNOTGYwTUhhL0tTaVJaZTJKOGE5bGI2di95bDYK",
       "endpoints": ["https://github.com/informigados/focivelo/releases/latest/download/latest.json"],
       "requireSignedVersion": true,
-      "windows": {"installMode": "passive"}
+      "windows": {"installMode": "quiet"}
     }
   },
   "bundle": {
