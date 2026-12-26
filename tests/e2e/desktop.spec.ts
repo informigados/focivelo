@@ -1,8 +1,7 @@
 import { test, expect, chromium, type Browser, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { once } from 'node:events';
@@ -98,24 +97,15 @@ ${{
   return result.stdout.trim() === 'True';
 }
 
-async function availablePort() {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('No loopback port available');
-  const port = address.port;
-  await new Promise<void>((res, rej) => server.close(err => err ? rej(err) : res()));
-  return port;
-}
-
 async function launch() {
-  const port = await availablePort();
-  const endpoint = `http://127.0.0.1:${port}`;
-  const args = `--remote-debugging-port= --remote-debugging-address=127.0.0.1 --enable-logging=stderr${port}`;
+  const profile = join(directory, 'webview');
+  const activePort = join(profile, 'EBWebView', 'DevToolsActivePort');
+  const args = '--remote-debugging-port=0 --remote-debugging-address=127.0.0.1 --enable-logging=stderr';
+  let endpoint: string | undefined;
   let startupOutput = '';
   app = spawn(join(directory, 'focivelo.exe'), [], {
     cwd: directory,
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args, WEBVIEW2_USER_DATA_FOLDER: join(directory, 'webview') },
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args, WEBVIEW2_USER_DATA_FOLDER: profile },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   app.stderr?.on('data', chunk => { startupOutput = (startupOutput + String(chunk)).slice(-4000); });
@@ -125,17 +115,26 @@ async function launch() {
     await expect.poll(async () => {
       if (spawnError) throw spawnError;
       if (app?.exitCode != null || app?.signalCode != null) throw new Error('Focivelo exited during startup');
+      const file = await readFile(activePort, 'utf8').catch(() => '');
+      const port = Number(file.split(/?
+/, 1)[0]);
+      if (!Number.isInteger(port) || port <= 0 || port > 65535) return false;
+      endpoint = `http://127.0.0.1:${port}`;
       return fetch(`${endpoint}/json/version`, { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
     }, { timeout: 25_000, message: 'The WebView2 debugger should become reachable on loopback' }).toBe(true);
   } catch (cause) {
     if (process.env.CI) {
       const details = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-        'Get-Process focivelo,msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Id,SessionId,MainWindowTitle | Format-Table; Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -eq ' + port + ' | Select-Object LocalAddress,OwningProcess | Format-Table',
+        'Get-Process focivelo,msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Id,SessionId,MainWindowTitle | Format-Table; ' +
+        'Get-CimInstance Win32_Process -Filter "Name = \'msedgewebview2.exe\'" | Where-Object ParentProcessId -eq ' + app.pid +
+        ' | ForEach-Object { [pscustomobject]@{ Pid=$_.ProcessId; DebugPort=$_.CommandLine -match "--remote-debugging-port"; UserDataDir=$_.CommandLine -match "--user-data-dir"; Binary=$_.ExecutablePath } } | Format-List; ' +
+        'foreach ($hive in "HKLM","HKCU") { Get-ItemProperty -Path "${hive}:\\SOFTWARE\\Policies\\Microsoft\\Edge" -Name RemoteDebuggingAllowed,DeveloperToolsAvailability -ErrorAction SilentlyContinue | Select-Object RemoteDebuggingAllowed,DeveloperToolsAvailability | Format-List }',
       ], { timeout: 10_000 }).catch(() => ({ stdout: 'Diagnostics could not be collected.' }));
       console.error(details.stdout);
     }
     throw new Error(`WebView2 startup failed (exit: ${app.exitCode}, signal: ${app.signalCode}).\n${startupOutput}`, { cause });
   }
+  if (!endpoint) throw new Error('Missing WebView2 loopback endpoint');
   browser = await chromium.connectOverCDP(endpoint);
   await expect.poll(() => browser?.contexts()[0]?.pages().length).toBeGreaterThan(0);
   main = browser.contexts()[0]!.pages()[0]!;
