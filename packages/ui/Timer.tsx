@@ -134,26 +134,29 @@ export function MiniTimer({ view, at, t, send, close, notice }: {
   const effect = preferences.appearance.counter_effect;
   const running = timer.status === 'running';
   const amount = displayRatio(ratio, effect, view.planned === null);
+  const primary = <button className="primary mini-toggle" aria-keyshortcuts={preferences.appearance.timer_shortcut ? 'Space' : undefined}
+    title={timerLabel(view, t)} onClick={() => void send({ type: running ? 'pause' : 'start' })}>
+    {running ? <CirclePause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
+    <span className={layout === 'bar' ? 'sr-only' : undefined}>{timerLabel(view, t)}</span>
+  </button>;
+  const tools = <div className="mini-tools">
+    <button className="icon-button" aria-pressed={pinned} aria-label={t.pin} title={pinned ? t.unpin : t.pin}
+      onClick={() => void send({ type: 'pin_widget', pinned: !pinned })}>{pinned ? <Pin size={16} aria-hidden="true" /> : <PinOff size={16} aria-hidden="true" />}</button>
+    <button className="icon-button" aria-label={t.closeWidget} title={t.closeWidget} onClick={close}><X size={17} aria-hidden="true" /></button>
+  </div>;
   return <main aria-label={t.widgetTitle} data-surface={surface} className={`mini mini-${layout}${timer.phase === 'focus' ? '' : ' mini-break'}`}>
     <div className="mini-face" data-tauri-drag-region title={t.widgetDrag}>
       {layout === 'circular' && <ClockRing ratio={amount} effect={effect} />}
       {layout === 'horizontal' && <img src="/brand/icone-app.svg" width="40" height="40" alt="" />}
       <div className="mini-readout">
         <small><Grip size={12} aria-hidden="true" />{t[timer.phase]}</small>
-        <strong role="timer" aria-live="off"><ClockDigits text={text} effect={effect} running={running} /></strong>
+        <strong role="timer" aria-live="off" data-long={text.length > 5 || undefined}><ClockDigits text={text} effect={effect} running={running} /></strong>
       </div>
     </div>
     <div className="mini-actions">
-      <button className="primary mini-toggle" aria-keyshortcuts={preferences.appearance.timer_shortcut ? 'Space' : undefined}
-        title={timerLabel(view, t)} onClick={() => void send({ type: running ? 'pause' : 'start' })}>
-        {running ? <CirclePause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
-        <span className={layout === 'bar' ? 'sr-only' : undefined}>{timerLabel(view, t)}</span>
-      </button>
-      <button className="icon-button" aria-pressed={pinned} aria-label={t.pin} title={pinned ? t.unpin : t.pin}
-        onClick={() => void send({ type: 'pin_widget', pinned: !pinned })}>{pinned ? <Pin size={16} aria-hidden="true" /> : <PinOff size={16} aria-hidden="true" />}</button>
-      <button className="icon-button" aria-label={t.closeWidget} title={t.closeWidget} onClick={close}><X size={17} aria-hidden="true" /></button>
+      {layout === 'horizontal' ? <>{tools}{primary}</> : <>{primary}{tools}</>}
     </div>
-    {layout === 'bar' && <svg aria-hidden="true" className="mini-progress" viewBox="0 0 100 2" preserveAspectRatio="none">
+    {layout !== 'circular' && <svg aria-hidden="true" className="mini-progress" viewBox="0 0 100 2" preserveAspectRatio="none">
       <rect width="100" height="2" />{(effect === 'sweep' || effect === 'steps') && <rect width={amount * 100} height="2" />}
     </svg>}
     <p className={layout === 'bar' ? 'sr-only' : 'mini-status'} role="status">

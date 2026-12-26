@@ -9,9 +9,9 @@ fn dimensions(prefs: WidgetPreferences) -> (f64, f64) {
     use WidgetLayout::*;
     use WidgetSize::*;
     match (prefs.layout, prefs.size) {
-        (Horizontal, Small) => (344.0, 184.0),
-        (Horizontal, Standard) => (396.0, 192.0),
-        (Horizontal, Large) => (480.0, 210.0),
+        (Horizontal, Small) => (344.0, 152.0),
+        (Horizontal, Standard) => (380.0, 157.0),
+        (Horizontal, Large) => (430.0, 166.0),
         (Circular, Small) => (280.0, 306.0),
         (Circular, Standard) => (328.0, 354.0),
         (Circular, Large) => (400.0, 426.0),

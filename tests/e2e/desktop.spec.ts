@@ -313,6 +313,15 @@ test('resizes the native widget, synchronizes pinning and restores keyboard focu
   const largerText = await reopened;
   await expect(largerText.locator('html')).toHaveCSS('font-size', '20px');
   await expect(largerText.locator('.mini-horizontal')).toBeVisible();
+  const horizontalGeometry = await largerText.locator('.mini-horizontal').evaluate(panel => {
+    const face = panel.querySelector('.mini-face')!.getBoundingClientRect();
+    const close = panel.querySelector('.mini-tools')!.getBoundingClientRect();
+    const start = panel.querySelector('.mini-toggle')!.getBoundingClientRect();
+    const status = panel.querySelector('.mini-status')!.getBoundingClientRect();
+    return { sameHeader: close.top >= face.top && close.bottom <= face.bottom,
+      usesRightEdge: Math.abs(close.right - status.right) < 1, labeledAction: start.top >= face.bottom };
+  });
+  expect(horizontalGeometry).toEqual({ sameHeader: true, usesRightEdge: true, labeledAction: true });
   expect(await largerText.evaluate(() => ({
     vertical: document.documentElement.scrollHeight <= innerHeight,
     horizontal: document.documentElement.scrollWidth <= innerWidth,

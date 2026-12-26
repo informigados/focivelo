@@ -1,5 +1,9 @@
 # 📝 Changelog
 
+## 🚀 1.3.1
+
+- Balance the horizontal mini timer at every size. The pin and close controls sit beside a larger readout, with the labeled start/pause control, status, and progress beneath it.
+
 ## 🚀 1.3.0
 
 - Search task notes, filter by priority, and see due and overdue tasks in Today alongside planned work.

@@ -353,12 +353,26 @@ dialog .actions { justify-content: end; }
 .mini-readout { display: grid; min-width: 0; }
 .mini-readout small { display: flex; align-items: center; gap: 4px; font-weight: 600; color: var(--dial-color); }
 .mini strong { font-size: 1.65rem; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
-.mini-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.mini-actions, .mini-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .mini .primary { font-size: .8rem; padding-inline: 8px; }
 .mini button[aria-pressed=true] { color: var(--accent); background: var(--raised); }
 .mini-status { font-size: .8rem; color: var(--muted); }
 .mini-status, .mini .notice { flex-basis: 100%; }
 .mini .notice { margin: 0; }
+.mini-horizontal {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "face face tools" "start status status" "progress progress progress";
+  row-gap: 6px;
+}
+.mini-horizontal .mini-face { grid-area: face; min-width: 0; }
+.mini-horizontal .mini-readout strong { font-size: clamp(2rem, 9vw, 2.45rem); }
+.mini-horizontal .mini-readout strong[data-long] { font-size: 1.8rem; }
+.mini-horizontal .mini-actions { display: contents; }
+.mini-horizontal .mini-tools { grid-area: tools; flex-wrap: nowrap; }
+.mini-horizontal .mini-toggle { grid-area: start; justify-self: start; }
+.mini-horizontal .mini-status { grid-area: status; justify-self: end; text-align: end; overflow-wrap: anywhere; }
+.mini-horizontal .mini-progress { grid-area: progress; }
+.mini-horizontal .notice { grid-column: 1 / -1; }
 .mini-circular { flex-flow: column; justify-content: center; text-align: center; }
 .mini-circular .mini-face { flex: none; width: min(100%, 64vh); aspect-ratio: 1; position: relative; display: grid; place-items: center; }
 .mini-circular .mini-readout { position: relative; gap: 4px; justify-items: center; }
