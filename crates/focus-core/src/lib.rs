@@ -223,6 +223,10 @@ pub enum Action {
         id: u64,
         archived: bool,
     },
+    ArchiveTasks {
+        ids: Vec<u64>,
+        archived: bool,
+    },
     DeleteTask {
         id: u64,
     },
@@ -466,16 +470,8 @@ impl Engine {
             }
             Action::SetTaskOrder { order } => self.data.preferences.task_order = order,
             Action::MoveTask { id, anchor, before } => self.move_task(id, anchor, before)?,
-            Action::ArchiveTask { id, archived } => {
-                let task = self.task(id)?;
-                if task.skipped && !archived {
-                    return Err("invalid");
-                }
-                task.archived = archived;
-                if archived && self.data.selected == Some(id) {
-                    self.data.selected = None;
-                }
-            }
+            Action::ArchiveTask { id, archived } => self.archive_tasks(&[id], archived)?,
+            Action::ArchiveTasks { ids, archived } => self.archive_tasks(&ids, archived)?,
             Action::DeleteTask { id } => self.delete_task(id)?,
             Action::SelectTask { id } => {
                 if let Some(id) = id {

@@ -8,7 +8,7 @@ use std::{
 };
 
 type StorageResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
-const DATABASE_VERSION: u32 = 4;
+const DATABASE_VERSION: u32 = 5;
 
 pub struct Store {
     db: Connection,

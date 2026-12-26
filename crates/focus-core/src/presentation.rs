@@ -82,6 +82,7 @@ pub enum WidgetSize {
 pub enum WidgetPosition {
     #[default]
     Automatic,
+    Centered,
     TopLeft,
     TopRight,
     BottomLeft,

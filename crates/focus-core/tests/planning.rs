@@ -10,6 +10,109 @@ fn clock(ms: u64) -> Clock {
 }
 
 #[test]
+fn selected_weekdays_and_batch_archive_survive_a_backup() {
+    let mut engine = Engine::default();
+    let details = TaskDetails {
+        planned_for: Some("2028-12-29".into()),
+        due_on: Some("2028-12-30".into()),
+        repeat: Some(Repeat::Weekdays),
+        repeat_days: 1 | (1 << 4),
+        ..Default::default()
+    };
+    assert!(
+        engine
+            .apply(
+                Action::SaveTask {
+                    id: None,
+                    title: "Invalid".into(),
+                    details: TaskDetails {
+                        repeat_days: 128,
+                        ..details.clone()
+                    }
+                },
+                clock(0)
+            )
+            .is_err()
+    );
+    engine
+        .apply(
+            Action::SaveTask {
+                id: None,
+                title: "Review".into(),
+                details,
+            },
+            clock(0),
+        )
+        .unwrap();
+    engine
+        .apply(Action::CompleteTask { id: 1, done: true }, clock(0))
+        .unwrap();
+    assert_eq!(
+        engine.data.tasks[1].details.planned_for.as_deref(),
+        Some("2029-01-01")
+    );
+    assert_eq!(
+        engine.data.tasks[1].details.due_on.as_deref(),
+        Some("2029-01-02")
+    );
+    assert!(
+        engine
+            .apply(
+                Action::ArchiveTasks {
+                    ids: vec![1, 99],
+                    archived: true
+                },
+                clock(0)
+            )
+            .is_err()
+    );
+    assert!(engine.data.tasks.iter().all(|task| !task.archived));
+    engine
+        .apply(Action::SelectTask { id: Some(2) }, clock(0))
+        .unwrap();
+    engine
+        .apply(
+            Action::ArchiveTasks {
+                ids: vec![1, 2],
+                archived: true,
+            },
+            clock(0),
+        )
+        .unwrap();
+    assert_eq!(engine.data.selected, None);
+    let mut restored =
+        Engine::restore(decode_backup(&encode_backup(&engine.data).unwrap()).unwrap());
+    assert!(restored.data.tasks.iter().all(|task| task.archived));
+    restored
+        .apply(
+            Action::ArchiveTasks {
+                ids: vec![1, 2],
+                archived: false,
+            },
+            clock(0),
+        )
+        .unwrap();
+    restored
+        .apply(Action::SkipOccurrence { id: 2 }, clock(0))
+        .unwrap();
+    assert_eq!(
+        restored.data.tasks[2].details.planned_for.as_deref(),
+        Some("2029-01-05")
+    );
+    assert!(
+        restored
+            .apply(
+                Action::ArchiveTasks {
+                    ids: vec![2],
+                    archived: false
+                },
+                clock(0)
+            )
+            .is_err()
+    );
+}
+
+#[test]
 fn recurring_tasks_roll_calendar_dates_and_never_duplicate_on_reopen() {
     for (repeat, next_day, next_due) in [
         (Repeat::Daily, "2028-02-29", "2028-03-01"),

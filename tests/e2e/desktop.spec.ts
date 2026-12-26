@@ -279,6 +279,10 @@ test('resizes the native widget, synchronizes pinning and restores keyboard focu
   await expect.poll(() => verticalGap(mini, '.mini-face', '.mini-actions')).toBeGreaterThanOrEqual(11.5);
   await expect.poll(() => nativeWindow('widget-top-right')).toBe(true);
   await expect.poll(() => nativeWindow('widget-pinned')).toBe(true);
+  await main.getByRole('combobox', { name: 'Posição na tela' }).selectOption('centered');
+  await expect.poll(() => nativeWindow('widget-top-right')).toBe(false);
+  await main.getByRole('combobox', { name: 'Posição na tela' }).selectOption('top_right');
+  await expect.poll(() => nativeWindow('widget-top-right')).toBe(true);
   const tall = await mini.evaluate(() => window.innerHeight);
   await mini.screenshot({ path: info.outputPath('widget-circular.png') });
   const pin = mini.getByRole('button', { name: 'Fixar em primeiro plano' });
@@ -377,7 +381,7 @@ test('stores locale and theme, exports data, and keeps the layout accessible and
   const buffers: Uint8Array[] = [];
   for await (const bytes of stream!) buffers.push(bytes);
   const payload = JSON.parse(Buffer.concat(buffers).toString());
-  expect(payload.schema_version).toBe(4);
+  expect(payload.schema_version).toBe(5);
   expect(payload.data.sessions).toHaveLength(1);
   expect(payload.data.tasks[0].title).toBe('Revisar capítulo');
 

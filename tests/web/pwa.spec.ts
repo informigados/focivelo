@@ -19,7 +19,7 @@ test('upgrades IndexedDB from the previous version and keeps existing tasks', as
   }));
   await open(page);
   await expect(page.getByRole('checkbox', { name: 'Tarefa antiga' })).toBeVisible();
-  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).find(db => db.name === 'focivelo')?.version)).toBe(4);
+  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).find(db => db.name === 'focivelo')?.version)).toBe(5);
 });
 
 test('loads the app, fonts and Rust engine offline and persists tasks after reload', async ({ page, context }) => {
@@ -50,7 +50,7 @@ test('serves the install manifest and official icons at their declared sizes', a
   expect(assets).toEqual({ name: 'Focivelo', display: 'standalone', icons: [[192, 192], [512, 512]] });
 });
 
-test('restores a JSON backup and retains it in IndexedDB', async ({ page }) => {
+test('restores a version 4 JSON backup and retains it in IndexedDB', async ({ page }) => {
   await open(page);
   await page.getByRole('textbox', { name: 'Adicionar tarefa' }).fill('Tarefa atual');
   await page.getByRole('textbox', { name: 'Adicionar tarefa' }).press('Enter');
@@ -62,7 +62,9 @@ test('restores a JSON backup and retains it in IndexedDB', async ({ page }) => {
   const chunks: Buffer[] = [];
   for await (const chunk of await download.createReadStream()) chunks.push(chunk);
   const backup = JSON.parse(Buffer.concat(chunks).toString());
-  expect(backup.schema_version).toBe(4);
+  expect(backup.schema_version).toBe(5);
+  backup.schema_version = 4;
+  delete backup.data.tasks[0].details.repeat_days;
   backup.data.tasks[0].title = 'Tarefa restaurada';
   await page.getByLabel('Restaurar backup JSON', { exact: true }).setInputFiles({
     name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),

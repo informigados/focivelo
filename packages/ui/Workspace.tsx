@@ -3,7 +3,7 @@ import { Activity, BarChart3, CheckSquare, CircleHelp, Clock3, CornerDownRight, 
 import type { AppPort, ShellMode } from '../contracts';
 import { strings } from '../i18n';
 import { Daily, History, WeekBars } from './History';
-import { Rhythm } from './Rhythm';
+import { DailyProgress, Rhythm } from './Rhythm';
 import { MiniTimer, Timer } from './Timer';
 import { Tasks } from './Tasks';
 import { DataControls } from './DataControls';
@@ -192,7 +192,11 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
         {!immersive && <div className="context-column">
           <section className="panel"><div className="panel-head"><h2>{t.today}</h2>
             <button className="icon-button quiet" aria-label={t.stats} title={t.stats} onClick={() => go('stats')}><BarChart3 size={18} aria-hidden="true" /></button>
-          </div><Daily rows={today} t={t} /></section>
+          </div><Daily rows={today} t={t} />
+          {preferences.daily_goal && <div className="focus-goal">
+            <button type="button" className="text-button" onClick={() => go('rhythm')}><Activity size={16} aria-hidden="true" />{t.dailyGoal}</button>
+            <DailyProgress goal={preferences.daily_goal} rows={today} t={t} />
+          </div>}</section>
           <Tasks tasks={data.tasks} selected={data.selected} t={t} locale={locale} send={send} order={preferences.task_order} compact open={() => go('tasks')} />
           <section className="panel">
             <div className="panel-head"><h2>{t.rhythm}</h2>

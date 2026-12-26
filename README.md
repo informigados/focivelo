@@ -20,17 +20,17 @@ Focivelo is a local-first focus timer for study, work, and reading. Plan your ta
 ## ✨ Core Features
 
 - Focus and break presets, a count-up timer, and custom intervals.
-- Task planning with paginated lists, search across task details, project/tag/priority filters, saved sorting, and a manual order with drag handles and keyboard controls. Tasks have separate planned and due dates, checklists, and daily or weekly recurrence.
-- Focus totals and estimates by task, focus totals by project, paginated session history, date comparisons, filtered CSV exports, and JSON backup and restore.
-- Manual focus records carry a source label and can be corrected or deleted from history. Optional daily goals track focus minutes or completed timer sessions. Weekly goals and rhythm suggestions remain available by context.
+- Task planning with paginated lists, search across task details, project/tag/priority filters, saved sorting, and a manual order with drag handles and keyboard controls. Tasks have separate planned and due dates, checklists, and recurrence on selected weekdays. Use **Select tasks** to review a batch archive or restore.
+- Focus totals and estimates by task, focus totals by project, paginated session history, and date comparisons. Filter Statistics by context and recording source. The same filters apply to the summary, history, and CSV.
+- Manual focus records carry a source label and can be corrected or deleted from history. Optional daily goals track focus minutes or completed timer sessions, with progress visible in the Focus dashboard. Weekly goals and rhythm suggestions remain available by context.
 - Optional MCP integration exports a local snapshot and lets you approve task proposals in **More**.
-- A synchronized desktop mini timer with three layouts and solid, translucent, or transparent surfaces. Drag the readout to move it. With Automatic positioning, it remembers where you left it on close or quit.
-- Four counter effects across the workspace and mini timer, with reduced-motion support.
+- A synchronized desktop mini timer with three layouts and solid, translucent, or transparent surfaces. Drag the readout to move it. Automatic positioning restores its last location. Choose **Center of the screen** to bring the widget back.
+- Four counter effects across the workspace and mini timer, with a preview in Appearance and reduced-motion support.
 - Close the main window to keep the timer running in the system tray when available. Choose **Quit** from the tray to pause, save, and exit.
 - Light, dark, and system themes, adjustable text size and contrast, reduced motion, and interfaces in English, Brazilian Portuguese, European Portuguese, and Spanish.
 - Responsive workspace panels, single-row navigation between settings sections, a focused desktop full-screen view, and offline help.
 - Personal background images stored locally and optional sign-in startup on installed Windows builds.
-- Six built-in timer cues and optional local audio imports, with preview, volume, global mute, and per-event switches. Supported imports are MP3, PCM WAV, M4A, and OGG, depending on device codecs, up to three seconds and 1 MiB each.
+- Six built-in timer cues and optional local audio imports, with preview, volume, global mute, and per-event switches. Choose quarter or halfway progress cues and optionally limit them to focus stages. Supported imports are MP3, PCM WAV, M4A, and OGG, depending on device codecs, up to three seconds and 1 MiB each.
 - On-demand signed updates from **More → Updates** for the installed Windows x64 edition.
 
 ## 📦 Platform Status
@@ -48,7 +48,7 @@ The [Windows releases](https://github.com/informigados/focivelo/releases) provid
 
 Install v1.2.0 or later using the Windows x64 installer to enable in-app updates. In **More → Updates**, select **Check for updates** to look up the latest stable release. End the current timer stage before selecting **Install and restart**. The updater verifies the downloaded installer and its signed version before running it. The installer replaces the app files and keeps the local data directory.
 
-Version 1.3.2 is available as a manual download while the signed update channel remains on 1.2.0. For the portable edition, quit Focivelo and replace the executable in its existing folder. Keep `portable.flag` and `Focivelo-dados` in that folder. Web users can refresh the page to load a deployed update.
+Version 1.4.0 is available as a manual download while the signed update channel remains on 1.2.0. For the portable edition, quit Focivelo and replace the executable in its existing folder. Keep `portable.flag` and `Focivelo-dados` in that folder. Web users can refresh the page to load a deployed update.
 
 ## 🔌 Optional MCP Integration
 
@@ -104,7 +104,7 @@ Open `http://127.0.0.1:4174` for the local preview. The production output is in 
 
 The app runs without an account, ads, or telemetry. The desktop stores data in SQLite, while the PWA uses IndexedDB in the current browser profile. JSON backups and CSV exports may contain personal task names and session history. Keep them in a private location.
 
-Version 1.3 upgrades the local store and can restore earlier JSON backups. Keep a backup from before the upgrade if you may return to an older edition. Existing linked history uses the task and project names available at upgrade. New timer and manual records preserve those names in history after edits or deletion.
+Version 1.4 upgrades the local store to schema 5 and can restore earlier JSON backups. Keep a backup from before the upgrade if you may return to an older edition. Existing linked history uses the task and project names available at upgrade. New timer and manual records preserve those names in history after edits or deletion.
 
 Recorded session time and optional feedback help you review your routine. The rhythm heuristic offers suggestions for personal use and has yet to undergo product-specific scientific validation.
 

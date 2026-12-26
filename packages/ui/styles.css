@@ -200,8 +200,12 @@ i { display: inline-block; width: 8px; height: 8px; flex: 0 0 8px; border-radius
 .dial-ticks { stroke: var(--line); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 1 10; }
 .dial-progress { stroke: var(--dial-color); stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray 180ms linear; }
 .dial-dot { fill: var(--coral); }
-:root[data-counter=steps] .dial-progress { transition: none; }
-:root:is([data-counter=fade], [data-counter=still]) .dial-track { stroke-width: 4; }
+.dial-art[data-effect=steps] .dial-progress { transition: none; }
+.dial-art:is([data-effect=fade], [data-effect=still]) .dial-track { stroke-width: 4; }
+.counter-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
+.counter-preview .dial { width: 88px; flex: 0 0 88px; margin: 0; }
+.counter-preview p { margin-bottom: 4px; }
+.preview-digits { position: relative; font-weight: 750; font-variant-numeric: tabular-nums; }
 .clock-fade { display: inline-block; animation: clock-fade 170ms ease-out; }
 @keyframes clock-fade { from { opacity: .78; } to { opacity: 1; } }
 .dial-copy { position: relative; width: 82%; display: grid; justify-items: center; gap: var(--space-2); text-align: center; }
@@ -243,6 +247,11 @@ i { display: inline-block; width: 8px; height: 8px; flex: 0 0 8px; border-radius
 .task-list > li[data-drop=after] { box-shadow: inset 0 -2px var(--accent); }
 .task-row { display: flex; align-items: center; gap: 6px; }
 .task-move-help { font-size: .86rem; }
+.task-batch { margin-block: 8px; }
+.batch-review { max-height: 12rem; overflow: auto; padding-inline-start: 24px; overflow-wrap: anywhere; }
+.batch-review li + li { margin-top: 4px; }
+.weekday-picker { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; margin: 12px 0; padding: 6px 12px; border: var(--border); border-radius: var(--radius-control); }
+.weekday-picker legend { color: var(--muted); font-size: .85rem; padding-inline: 4px; }
 .task-reorder { display: flex; align-items: center; gap: 4px; }
 .task-grip { display: grid; place-items: center; width: 28px; min-height: 44px; color: var(--muted); cursor: grab; }
 .task-grip:active { cursor: grabbing; }
@@ -281,6 +290,8 @@ i { display: inline-block; width: 8px; height: 8px; flex: 0 0 8px; border-radius
 .manual-focus-form :is(input, select) { min-width: 0; max-width: 100%; }
 .daily-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-block: 12px; }
 .daily-progress progress { accent-color: var(--accent); max-width: 100%; }
+.focus-goal { margin-top: var(--space-3); padding-top: var(--space-2); border-top: var(--border); }
+.focus-goal .daily-progress { margin: 4px 0 0; font-size: .85rem; }
 .daily-goal label { min-width: 0; }
 .daily-goal select { max-width: 100%; }
 .mcp-panel > p { margin-top: 8px; overflow-wrap: anywhere; }

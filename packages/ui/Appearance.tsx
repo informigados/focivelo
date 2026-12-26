@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
 import type { Backdrop, Contrast, CounterEffect, Dispatch, Snapshot, TextScale, Theme } from '../contracts';
 import type { Strings } from '../i18n';
-import { Confirm } from './Timer';
+import { Confirm, CounterPreview } from './Timer';
 import type { Background } from './background';
 
 export function AppearanceSettings({ prefs, t, send, background }: {
@@ -56,6 +56,7 @@ export function AppearanceSettings({ prefs, t, send, background }: {
           <option value="fade">{t.counterFade}</option><option value="still">{t.counterStill}</option>
         </select></label>
       </div>
+      <CounterPreview key={appearance.counter_effect} effect={appearance.counter_effect} t={t} />
       {appearance.backdrop !== 'plain' && appearance.contrast === 'high' && <p className="muted">{t.highContrastBackground}</p>}
       {appearance.backdrop === 'custom' && !background.url && <p className="muted">{t.backdropMissing}</p>}
       <input ref={chooser} type="file" hidden aria-label={t.importBackdrop} accept="image/jpeg,image/png,image/webp" onChange={event => {

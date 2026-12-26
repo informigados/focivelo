@@ -3,7 +3,7 @@ import { AppWindow, Circle, Minus, PanelTop } from 'lucide-react';
 import type { Dispatch, WidgetLayout, WidgetPosition, WidgetPreferences, WidgetSize, WidgetSurface } from '../contracts';
 import type { Strings } from '../i18n';
 
-const positions: WidgetPosition[] = ['automatic', 'top_left', 'top_right', 'bottom_left', 'bottom_right'];
+const positions: WidgetPosition[] = ['automatic', 'centered', 'top_left', 'top_right', 'bottom_left', 'bottom_right'];
 
 export function WidgetSettings({ preferences, t, send, open }: {
   preferences: WidgetPreferences; t: Strings; send: Dispatch; open: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -14,7 +14,7 @@ export function WidgetSettings({ preferences, t, send, open }: {
     { value: 'bar', label: t.widgetBar, Icon: Minus },
   ] as const;
   const labels = {
-    automatic: t.widgetAuto, top_left: t.widgetTopLeft, top_right: t.widgetTopRight,
+    automatic: t.widgetAuto, centered: t.widgetCentered, top_left: t.widgetTopLeft, top_right: t.widgetTopRight,
     bottom_left: t.widgetBottomLeft, bottom_right: t.widgetBottomRight,
   };
   return <section className="panel wide-panel widget-settings">

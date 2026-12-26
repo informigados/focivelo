@@ -9,7 +9,7 @@ export type CounterEffect = 'sweep' | 'steps' | 'fade' | 'still';
 export type Appearance = { contrast: Contrast; text_scale: TextScale; backdrop: Backdrop; timer_shortcut: boolean; counter_effect: CounterEffect };
 export type WidgetLayout = 'horizontal' | 'circular' | 'bar';
 export type WidgetSize = 'small' | 'standard' | 'large';
-export type WidgetPosition = 'automatic' | 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right';
+export type WidgetPosition = 'automatic' | 'centered' | 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right';
 export type WidgetSurface = 'solid' | 'translucent' | 'floating';
 export type WidgetPreferences = { layout: WidgetLayout; size: WidgetSize; position: WidgetPosition; pinned: boolean; surface: WidgetSurface };
 export type Locale = 'pt-BR' | 'pt-PT' | 'en' | 'es';
@@ -17,11 +17,11 @@ export type Context = 'work' | 'study' | 'reading';
 export type Plan = { focus: number; short: number; long: number; cycles: number };
 export type Priority = 'low' | 'normal' | 'high';
 export type TaskOrder = 'created' | 'due' | 'priority' | 'title' | 'manual';
-export type Repeat = 'daily' | 'weekly';
+export type Repeat = 'daily' | 'weekly' | 'weekdays';
 export type Subtask = { title: string; done: boolean };
 export type TaskDetails = {
   planned_for: string | null; project: string | null; tags: string[]; estimate_minutes: number | null;
-  notes: string | null; priority: Priority | null; due_on: string | null; repeat: Repeat | null; subtasks: Subtask[];
+  notes: string | null; priority: Priority | null; due_on: string | null; repeat: Repeat | null; repeat_days: number; subtasks: Subtask[];
 };
 export type Task = { id: number; title: string; done: boolean; archived: boolean; details: TaskDetails; skipped: boolean };
 export type DailyGoal = { unit: 'minutes' | 'sessions'; target: number };
@@ -80,6 +80,7 @@ export type Action =
   | { type: 'set_task_order'; order: TaskOrder }
   | { type: 'move_task'; id: number; anchor: number; before: boolean }
   | { type: 'archive_task'; id: number; archived: boolean } | { type: 'delete_task'; id: number }
+  | { type: 'archive_tasks'; ids: number[]; archived: boolean }
   | { type: 'select_task'; id: number | null }
   | { type: 'set_locale'; locale: Locale } | { type: 'set_theme'; theme: Theme }
   | { type: 'set_contrast'; contrast: Contrast } | { type: 'set_text_scale'; scale: TextScale }

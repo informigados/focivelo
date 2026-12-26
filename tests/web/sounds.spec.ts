@@ -37,6 +37,11 @@ test('imports and previews local timer sounds, remembers settings, and does not 
   const volume = page.getByRole('combobox', { name: 'Volume', exact: true });
   await volume.selectOption('60');
   await expect(volume).toHaveValue('60');
+  const progress = page.getByRole('combobox', { name: 'Sons de progresso', exact: true });
+  const focusOnly = page.getByRole('checkbox', { name: 'Tocar progresso apenas no foco', exact: true });
+  await progress.selectOption('2');
+  await focusOnly.click();
+  await expect(focusOnly).toBeChecked();
   const source = group.getByRole('combobox', { name: 'Som do evento' });
   await source.selectOption('glass');
   await expect(source).toHaveValue('glass');
@@ -64,6 +69,8 @@ test('imports and previews local timer sounds, remembers settings, and does not 
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
   await expect(enable).toBeChecked();
   await expect(volume).toHaveValue('60');
+  await expect(progress).toHaveValue('2');
+  await expect(focusOnly).toBeChecked();
   const offlinePresets = await page.evaluate(async () => {
     return Promise.all(['glass', 'ceramic', 'frost', 'felt'].map(async name => {
       const response = await fetch('/sounds/' + name + '.wav');

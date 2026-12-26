@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 pub const MAX_BACKUP_BYTES: usize = 16 * 1024 * 1024;
-const SCHEMA_VERSION: u64 = 4;
+const SCHEMA_VERSION: u64 = 5;
 const MAX_SAFE_ID: u64 = (1 << 53) - 1_000_000;
 const MAX_DATE: i64 = 8_640_000_000_000_000;
 

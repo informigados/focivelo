@@ -67,6 +67,14 @@ export function SoundSettings({ sounds, t }: { sounds: Sounds; t: Strings }) {
             {soundPresets.map(preset => <option key={preset} value={preset}>{presetLabels[preset]}</option>)}
             {custom && <option value="custom">{t.soundCustom}</option>}
           </select></label>
+          {cue === 'progress' && <>
+            <label className="sound-source">{t.progressCadence}<select value={settings.progressSteps ?? 4} disabled={busy}
+              onChange={event => void change(() => sounds.setProgressSteps(event.currentTarget.value === '2' ? 2 : 4))}>
+              <option value={4}>{t.progressQuarters}</option><option value={2}>{t.progressHalf}</option>
+            </select></label>
+            <label className="check-line"><input type="checkbox" checked={settings.progressFocusOnly ?? false} disabled={busy}
+              onChange={event => void change(() => sounds.setProgressFocusOnly(event.currentTarget.checked))} />{t.progressFocusOnly}</label>
+          </>}
           {source === 'custom' && custom && <p id={`sound-name-${cue}`} className="muted sound-filename">{custom.name}</p>}
           <input id={`sound-file-${cue}`} type="file" accept={soundExtensions.map(extension => `.${extension}`).join(',')} hidden
             aria-label={`${t.soundChoose} · ${label}`} onChange={event => {

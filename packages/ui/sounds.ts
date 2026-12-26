@@ -6,7 +6,8 @@ export const soundPresets = ['wood', 'glass', 'chime', 'ceramic', 'frost', 'felt
 export type SoundPreset = typeof soundPresets[number];
 type CustomClip = { bytes: ArrayBuffer; name: string; enabled: boolean; preset?: never };
 type Clip = CustomClip | { preset: SoundPreset; enabled: boolean };
-type Preferences = { muted: boolean; volume: number; clips: Partial<Record<Cue, Clip>>; customClips?: Partial<Record<Cue, CustomClip>> };
+type Preferences = { muted: boolean; volume: number; clips: Partial<Record<Cue, Clip>>; customClips?: Partial<Record<Cue, CustomClip>>;
+  progressSteps?: 2 | 4; progressFocusOnly?: boolean };
 const defaults: Preferences = { muted: true, volume: 40, clips: {
   focusStart: { preset: 'wood', enabled: false }, restStart: { preset: 'wood', enabled: false },
   progress: { preset: 'glass', enabled: false }, focusEnd: { preset: 'chime', enabled: false },
@@ -181,9 +182,10 @@ export function useSounds(enabled: boolean, current: AppPort['current']) {
       elapsed: view.elapsed + (timer.status === 'running' ? Math.max(0, performance.now() - at) : 0),
       planned: view.planned,
     };
-    const cue = nextCue(sample.current, now);
-    sample.current = now;
     const config = latest.current;
+    const cue = nextCue(sample.current, now, config.progressSteps === 2 ? 2 : 4);
+    sample.current = now;
+    if (cue === 'progress' && config.progressFocusOnly && now.phase !== 'focus') return;
     const clip = cue && config.clips[cue];
     if (available && clip && clip.enabled && !config.muted) void play(clip, config.volume).catch(() => {});
   }
@@ -230,6 +232,8 @@ export function useSounds(enabled: boolean, current: AppPort['current']) {
       return save({ ...latest.current, muted });
     },
     setVolume: (volume: number) => save({ ...latest.current, volume }),
+    setProgressSteps: (progressSteps: 2 | 4) => save({ ...latest.current, progressSteps }),
+    setProgressFocusOnly: (progressFocusOnly: boolean) => save({ ...latest.current, progressFocusOnly }),
     async setClip(cue: Cue, file: File | null) {
       const clip = file ? await readClip(file).catch(() => { throw 'format'; }) : undefined;
       await saveClip(cue, clip, undefined);

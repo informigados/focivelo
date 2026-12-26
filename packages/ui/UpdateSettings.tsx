@@ -44,7 +44,7 @@ export function UpdateSettings({ t, updates, ready, openReleases }: {
   const available = result?.status === 'available' ? result : undefined;
   const status = busy === 'check' ? t.updateChecking : busy === 'install' ? t.updateInstalling
     : available ? t.updateFound.replace('{version}', available.version)
-    : result?.status === 'current' ? t.updateCurrent
+    : result?.status === 'current' ? t.signedCurrent
     : result?.status === 'manual' ? t.updateManual : '';
   const failure = error === 'check' ? t.updateCheckFailed : error === 'install' ? t.updateInstallFailed
     : error === 'changed' ? t.updateChanged : error === 'timer' ? t.updateTimerBusy : '';

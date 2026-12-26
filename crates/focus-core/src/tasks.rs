@@ -27,6 +27,7 @@ pub enum TaskOrder {
 pub enum Repeat {
     Daily,
     Weekly,
+    Weekdays,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,6 +67,7 @@ pub struct TaskDetails {
     pub priority: Option<Priority>,
     pub due_on: Option<String>,
     pub repeat: Option<Repeat>,
+    pub repeat_days: u8,
     pub subtasks: Vec<Subtask>,
 }
 
@@ -81,6 +83,8 @@ impl TaskDetails {
             || self.tags.len() > 8
             || self.subtasks.len() > 30
             || (self.repeat.is_some() && self.anchor().is_none())
+            || (self.repeat == Some(Repeat::Weekdays) && !(1..=127).contains(&self.repeat_days))
+            || (self.repeat != Some(Repeat::Weekdays) && self.repeat_days != 0)
         {
             return Err("invalid");
         }
@@ -144,6 +148,35 @@ impl TaskDetails {
 }
 
 impl Engine {
+    pub(super) fn archive_tasks(
+        &mut self,
+        ids: &[u64],
+        archived: bool,
+    ) -> Result<(), &'static str> {
+        let targets: HashSet<_> = ids.iter().copied().collect();
+        if ids.is_empty() || ids.len() > MAX_TASKS || targets.len() != ids.len() {
+            return Err("invalid");
+        }
+        let eligible = self
+            .data
+            .tasks
+            .iter()
+            .filter(|task| targets.contains(&task.id) && (archived || !task.skipped))
+            .count();
+        if eligible != ids.len() {
+            return Err("invalid");
+        }
+        for task in &mut self.data.tasks {
+            if targets.contains(&task.id) {
+                task.archived = archived;
+            }
+        }
+        if archived && self.data.selected.is_some_and(|id| targets.contains(&id)) {
+            self.data.selected = None;
+        }
+        Ok(())
+    }
+
     pub(super) fn move_task(
         &mut self,
         id: u64,
@@ -230,6 +263,12 @@ impl Engine {
                     let days = match repeat {
                         Repeat::Daily => 1,
                         Repeat::Weekly => 7,
+                        Repeat::Weekdays => {
+                            let weekday = weekday_index(anchor)?;
+                            (1..=7).find(|step| {
+                                task.details.repeat_days & (1 << ((weekday + step) % 7)) != 0
+                            })?
+                        }
                     };
                     let day = shift_day(&occurrence.day, days)?;
                     let chosen = shift_day(anchor, days)?;
@@ -339,6 +378,16 @@ fn month_days(year: u16, month: u16) -> u16 {
         }
         _ => 0,
     }
+}
+
+fn weekday_index(value: &str) -> Option<u16> {
+    let (year, month, day) = day_parts(value)?;
+    let years = u32::from(year - 1);
+    let before_year = years * 365 + years / 4 - years / 100 + years / 400;
+    let before_month: u32 = (1..month)
+        .map(|month| u32::from(month_days(year, month)))
+        .sum();
+    Some(((before_year + before_month + u32::from(day - 1)) % 7) as u16)
 }
 
 fn shift_day(value: &str, days: u16) -> Option<String> {

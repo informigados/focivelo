@@ -1,5 +1,13 @@
 # 📝 Changelog
 
+## 🚀 1.4.0
+
+- Schedule recurring tasks on selected weekdays and review batch archive or restore actions.
+- See daily goal progress in Focus and filter Statistics, comparisons, history, and CSV by context and recording source.
+- Preview counter effects in Appearance and choose progress sounds every quarter or only halfway, with an option to play them only during focus stages.
+- Center the mini timer from its screen position settings. The update check now distinguishes the signed channel from downloads.
+- Upgrade SQLite, IndexedDB, and JSON backup to schema 5. Earlier backups remain supported.
+
 ## 🚀 1.3.2
 
 - Give the horizontal and bar progress indicators more clearance from the start and pause controls. Add matching clearance below the circular dial.

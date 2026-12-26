@@ -45,7 +45,10 @@ pub fn open(
             .shadow(false)
             .always_on_top(prefs.pinned)
             .visible(false);
-    if prefs.position == WidgetPosition::Automatic {
+    if matches!(
+        prefs.position,
+        WidgetPosition::Automatic | WidgetPosition::Centered
+    ) {
         builder = builder.center();
     }
     let window = builder.build()?;
@@ -64,7 +67,11 @@ pub fn open(
             }
         }
     });
-    if prefs.position != WidgetPosition::Automatic && place(&window, main, prefs, true).is_err() {
+    if !matches!(
+        prefs.position,
+        WidgetPosition::Automatic | WidgetPosition::Centered
+    ) && place(&window, main, prefs, true).is_err()
+    {
         let _ = app.emit("widget-settings-failed", ());
     }
     window.show()?;
@@ -176,6 +183,16 @@ fn place(
         ))?;
     }
     let size = window.outer_size()?;
+    if prefs.position == WidgetPosition::Centered {
+        return window.set_position(PhysicalPosition::new(
+            area.position
+                .x
+                .saturating_add((area.size.width.saturating_sub(size.width) / 2) as i32),
+            area.position
+                .y
+                .saturating_add((area.size.height.saturating_sub(size.height) / 2) as i32),
+        ));
+    }
     let right = matches!(
         prefs.position,
         WidgetPosition::TopRight | WidgetPosition::BottomRight

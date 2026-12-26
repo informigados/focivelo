@@ -8,13 +8,13 @@ export const phases: Phase[] = ['focus', 'short', 'long'];
 const phaseIcons = { focus: Target, short: Coffee, long: Armchair };
 
 export function Confirm({ title, text, t, onAccept, onClose }: {
-  title: string; text: string; t: Strings; onAccept: () => void; onClose: () => void;
+  title: string; text: ReactNode; t: Strings; onAccept: () => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   const close = () => { ref.current?.close(); onClose(); };
   return <dialog ref={ref} onCancel={event => { event.preventDefault(); close(); }} aria-labelledby="confirmation-title">
-    <h2 id="confirmation-title">{title}</h2><p>{text}</p>
+    <h2 id="confirmation-title">{title}</h2>{typeof text === 'string' ? <p>{text}</p> : text}
     <div className="actions">
       <button type="button" autoFocus onClick={close}><X size={17} aria-hidden="true" />{t.cancel}</button>
       <button type="button" className="primary" onClick={() => { onAccept(); close(); }}><Check size={17} aria-hidden="true" />{t.confirm}</button>
@@ -54,12 +54,31 @@ function ClockDigits({ text, effect, running }: { text: string; effect: CounterE
 }
 
 function ClockRing({ ratio, effect }: { ratio: number; effect: CounterEffect }) {
-  return <svg viewBox="0 0 324 324" aria-hidden="true" className="dial-art">
+  return <svg viewBox="0 0 324 324" aria-hidden="true" className="dial-art" data-effect={effect}>
     <circle cx="162" cy="162" r="153" className="dial-track" />
     <circle cx="162" cy="162" r="139" className="dial-ticks" />
     {effect !== 'still' && effect !== 'fade' && <circle cx="162" cy="162" r="153" pathLength="100" strokeDasharray={`${ratio * 100} 100`} transform="rotate(-90 162 162)" className="dial-progress" />}
     {effect === 'sweep' && <circle cx="162" cy="9" r="4.8" className="dial-dot" transform={`rotate(${ratio * 360} 162 162)`} />}
   </svg>;
+}
+
+export function CounterPreview({ effect, t }: { effect: CounterEffect; t: Strings }) {
+  const [frame, setFrame] = useState<number | null>(null);
+  useEffect(() => {
+    if (frame === null || frame >= 3) return;
+    const timeout = window.setTimeout(() => setFrame(frame + 1), 850);
+    return () => window.clearTimeout(timeout);
+  }, [frame]);
+  const ratio = frame === null ? .75 : 1 - frame / 4;
+  const text = frame === null ? '18:45' : ['25:00', '18:45', '12:30', '06:15'][frame] ?? '06:15';
+  return <div className="counter-preview">
+    <div className="dial" aria-hidden="true">
+      <ClockRing ratio={displayRatio(ratio, effect, false)} effect={effect} />
+      <span className="preview-digits"><ClockDigits text={text} effect={effect} running={frame !== null} /></span>
+    </div>
+    <div><p>{t.counterPreview}</p><button type="button" disabled={frame !== null && frame < 3}
+      onClick={() => setFrame(0)}><Play size={16} aria-hidden="true" />{t.replayPreview}</button></div>
+  </div>;
 }
 
 function timerStatus(view: Snapshot, t: Strings) {

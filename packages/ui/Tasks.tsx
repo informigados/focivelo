@@ -10,10 +10,14 @@ const tabs = { inbox: Inbox, today: CalendarDays, archived: Archive };
 const keyFor = (name: string) => name.toLowerCase();
 const searchKey = (text: string) => keyFor(text.normalize('NFD').replace(/\p{M}/gu, ''));
 const emptyDetails: TaskDetails = { planned_for: null, project: null, tags: [], estimate_minutes: null,
-  notes: null, priority: null, due_on: null, repeat: null, subtasks: [] };
+  notes: null, priority: null, due_on: null, repeat: null, repeat_days: 0, subtasks: [] };
 const priorities: Priority[] = ['low', 'normal', 'high'];
-const repeats: Repeat[] = ['daily', 'weekly'];
-const repeatLabel = { daily: 'repeatDaily', weekly: 'repeatWeekly' } as const;
+const repeats: Repeat[] = ['daily', 'weekly', 'weekdays'];
+const repeatLabel = { daily: 'repeatDaily', weekly: 'repeatWeekly', weekdays: 'repeatWeekdays' } as const;
+
+function weekdayName(day: number, locale: Locale, format: 'short' | 'long') {
+  return new Intl.DateTimeFormat(locale, { weekday: format, timeZone: 'UTC' }).format(Date.UTC(2024, 0, day + 1));
+}
 
 function names(values: string[], locale: Locale) {
   const unique = new Map<string, string>();
@@ -36,6 +40,9 @@ export function Tasks({ tasks, sessions = [], selected, t, locale, send, compact
   const [priority, setPriority] = useState<Priority | 'none' | ''>('');
   const [skipping, setSkipping] = useState<Task | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [checked, setChecked] = useState<Set<number>>(() => new Set());
+  const [batch, setBatch] = useState<Task[] | null>(null);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(20);
   const [drop, setDrop] = useState<{ id: number; before: boolean } | null>(null);
@@ -82,6 +89,24 @@ export function Tasks({ tasks, sessions = [], selected, t, locale, send, compact
   const currentPage = Math.min(page, pages - 1);
   const first = currentPage * pageSize;
   const rows = compact ? visible.slice(0, 4) : visible.slice(first, first + pageSize);
+  const selectedRows = selecting ? visible.filter(task => checked.has(task.id) && !task.skipped) : [];
+  const pageCandidates = rows.filter(task => !task.skipped);
+  const pageChecked = pageCandidates.length > 0 && pageCandidates.every(task => checked.has(task.id));
+  const batchLabel = tab === 'archived' ? t.restoreBatch : t.archiveBatch;
+  function exitSelection() {
+    setSelecting(false);
+    setChecked(new Set());
+  }
+  function selectRows(ids: number[], value: boolean) {
+    setChecked(previous => {
+      const updated = new Set(previous);
+      for (const id of ids) {
+        if (value) updated.add(id);
+        else updated.delete(id);
+      }
+      return updated;
+    });
+  }
   useLayoutEffect(() => {
     if (focusAfterMove.current === null) return;
     const control = list.current?.querySelector<HTMLButtonElement>(
@@ -138,7 +163,7 @@ export function Tasks({ tasks, sessions = [], selected, t, locale, send, compact
     <div className="panel-head">
       {compact ? <h2>{t.tasks}</h2> : <div role="group" aria-label={t.tasks} className="segments">
         {(Object.entries(tabs) as [keyof typeof tabs, typeof Inbox][]).map(([value, Icon]) =>
-          <button key={value} type="button" aria-pressed={tab === value} onClick={() => { setEditing(null); setPage(0); setTab(value); }}>
+          <button key={value} type="button" aria-pressed={tab === value} onClick={() => { exitSelection(); setEditing(null); setPage(0); setTab(value); }}>
             <Icon size={16} aria-hidden="true" />{t[value]}
           </button>)}
       </div>}
@@ -167,32 +192,45 @@ export function Tasks({ tasks, sessions = [], selected, t, locale, send, compact
       {(query || activeProject || activeTag || priority) && <button type="button" className="text-button" onClick={() => {
         setQuery(''); setProject(''); setTag(''); setPriority(''); setPage(0); searchField.current?.focus();
       }}><X size={16} aria-hidden="true" />{t.clearTaskFilters}</button>}
-      {manual && <p className="muted task-move-help">{t.taskMoveHelp}</p>}
+      {(selecting || visible.some(task => !task.skipped)) && <div className="actions task-batch">
+        <button type="button" aria-pressed={selecting} onClick={() => {
+          if (selecting) exitSelection();
+          else { setEditing(null); setSelecting(true); }
+        }}><Check size={16} aria-hidden="true" />{t.selectTasks}</button>
+        {selecting && <>
+          <label className="check-line"><input type="checkbox" checked={pageChecked} disabled={!pageCandidates.length}
+            onChange={event => selectRows(pageCandidates.map(task => task.id), event.currentTarget.checked)} />{t.selectPage}</label>
+          <button type="button" className="primary" disabled={!selectedRows.length}
+            onClick={() => setBatch(selectedRows)}><Archive size={16} aria-hidden="true" />{batchLabel}</button>
+          <small role="status">{t.selectedTasks.replace('{count}', String(selectedRows.length))}</small>
+        </>}
+      </div>}
+      {manual && !selecting && <p className="muted task-move-help">{t.taskMoveHelp}</p>}
       <span className="sr-only" role="status">{moved}</span>
     </>}
     {!rows.length && <p className="empty">{tab === 'today' && !search && !activeProject && !activeTag && !priority ? t.emptyToday : t.emptyTasks}</p>}
     <ul className="task-list" ref={list}>
       {rows.map((row, offset) => <li key={row.id} data-task-id={row.id} data-drop={drop?.id === row.id ? (drop.before ? 'before' : 'after') : undefined}
-        onDragOver={manual ? event => {
+        onDragOver={manual && !selecting ? event => {
           if (dragSource.current === null || dragSource.current === row.id) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = 'move';
           const before = dropBefore(event);
           if (drop?.id !== row.id || drop.before !== before) setDrop({ id: row.id, before });
         } : undefined}
-        onDragLeave={manual ? event => {
+        onDragLeave={manual && !selecting ? event => {
           if (drop?.id === row.id && !(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDrop(null);
         } : undefined}
-        onDrop={manual ? event => {
+        onDrop={manual && !selecting ? event => {
           const id = dragSource.current;
           if (id === null) return;
           event.preventDefault();
           endDrag();
           void move(id, row, dropBefore(event), false);
         } : undefined}>
-        {editing === row.id ? <TaskEditor task={row} projects={projects} t={t} send={send} close={() => setEditing(null)} /> : <>
+        {editing === row.id ? <TaskEditor task={row} projects={projects} locale={locale} t={t} send={send} close={() => setEditing(null)} /> : <>
           <div className="task-row">
-          {manual && visible.length > 1 && <div className="task-reorder">
+          {manual && !selecting && visible.length > 1 && <div className="task-reorder">
             <span className="task-grip" draggable aria-hidden="true" onDragStart={event => {
               dragSource.current = row.id;
               event.dataTransfer.effectAllowed = 'move';
@@ -206,16 +244,19 @@ export function Tasks({ tasks, sessions = [], selected, t, locale, send, compact
               onClick={() => void move(row.id, visible[first + offset + 1]!, false, true)}><ArrowDown size={16} aria-hidden="true" /></button>
           </div>}
           <label className={row.done ? 'done' : ''}>
-            <input type="checkbox" checked={row.done} disabled={row.archived}
-              onChange={e => void send({ type: 'complete_task', id: row.id, done: e.currentTarget.checked })} />
+            <input type="checkbox" checked={selecting ? checked.has(row.id) : row.done} disabled={selecting ? row.skipped : row.archived}
+              onChange={event => {
+                if (selecting) selectRows([row.id], event.currentTarget.checked);
+                else void send({ type: 'complete_task', id: row.id, done: event.currentTarget.checked });
+              }} />
             <span>{row.title}</span>
           </label>
-          {!row.archived && !row.done && <button className="subtle small-button" aria-pressed={row.id === selected}
+          {!selecting && !row.archived && !row.done && <button className="subtle small-button" aria-pressed={row.id === selected}
             onClick={() => void send({ type: 'select_task', id: row.id === selected ? null : row.id })}>
             {row.id === selected ? <Check size={15} aria-hidden="true" /> : <Target size={15} aria-hidden="true" />}
             {row.id === selected ? t.selected : t.chooseTask}
           </button>}
-          {!compact && <>
+          {!compact && !selecting && <>
             {!row.archived && <button className="icon-button" aria-label={`${t.edit} ${row.title}`} title={t.edit} onClick={() => setEditing(row.id)}><Pencil size={16} aria-hidden="true" /></button>}
             {!row.skipped && <button className="icon-button" aria-label={`${row.archived ? t.restore : t.archive} ${row.title}`} title={row.archived ? t.restore : t.archive}
               onClick={() => void send({ type: 'archive_task', id: row.id, archived: !row.archived })}>{row.archived ? <RotateCcw size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}</button>}
@@ -228,13 +269,13 @@ export function Tasks({ tasks, sessions = [], selected, t, locale, send, compact
               }}><Trash2 size={16} aria-hidden="true" /></button>}
           </>}
           </div>
-          {!compact && <TaskMetadata task={row} rows={byTask.get(row.id) ?? []} t={t} date={date} today={today} />}
+          {!compact && <TaskMetadata task={row} rows={byTask.get(row.id) ?? []} t={t} date={date} today={today} locale={locale} />}
         </>}
       </li>)}
     </ul>
     {!compact && (visible.length > 10 || pageSize !== 20) && <Pagination page={currentPage} pages={pages} t={t} size={pageSize}
       change={next => { setEditing(null); setPage(next); }} changeSize={size => { setEditing(null); setPage(0); setPageSize(size); }} />}
-    {tab !== 'archived' && <form className="task-form" onSubmit={submit}>
+    {tab !== 'archived' && !selecting && <form className="task-form" onSubmit={submit}>
       <input required aria-label={t.addTask} placeholder={t.addTask} maxLength={160} value={title} onChange={e => setTitle(e.currentTarget.value)} />
       <button className="icon-button" aria-label={t.addTask} title={t.addTask}><Plus size={19} aria-hidden="true" /></button>
     </form>}
@@ -242,6 +283,12 @@ export function Tasks({ tasks, sessions = [], selected, t, locale, send, compact
     {deleting && <Confirm title={`${t.deleteTask} · ${deleting.title}`} text={t.deleteTaskPrompt} t={t}
       onClose={() => setDeleting(null)} onAccept={() => void send({ type: 'delete_task', id: deleting.id }).then(ok => {
         if (ok) searchField.current?.focus();
+      })} />}
+    {batch && <Confirm title={batchLabel} t={t}
+      text={<><p>{(tab === 'archived' ? t.restoreBatchConfirm : t.archiveBatchConfirm).replace('{count}', String(batch.length))}</p>
+        <ul className="batch-review" tabIndex={0} aria-label={batchLabel}>{batch.map(task => <li key={task.id}>{task.title}</li>)}</ul></>}
+      onClose={() => setBatch(null)} onAccept={() => void send({ type: 'archive_tasks', ids: batch.map(task => task.id), archived: tab !== 'archived' }).then(ok => {
+        if (ok) { exitSelection(); searchField.current?.focus(); }
       })} />}
     {skipping && <Confirm title={skipping.title} text={t.skipOccurrencePrompt} t={t}
       onClose={() => setSkipping(null)} onAccept={() => void send({ type: 'skip_occurrence', id: skipping.id }).then(ok => {
@@ -257,7 +304,7 @@ function compareDueDate(a: string | null, b: string | null) {
   return a < b ? -1 : 1;
 }
 
-function TaskMetadata({ task, rows, t, date, today }: { task: Task; rows: Session[]; t: Strings; date: Intl.DateTimeFormat; today: string }) {
+function TaskMetadata({ task, rows, t, date, today, locale }: { task: Task; rows: Session[]; t: Strings; date: Intl.DateTimeFormat; today: string; locale: Locale }) {
   const { planned_for: day, project, tags, estimate_minutes: estimate, due_on, priority, repeat, subtasks, notes } = task.details;
   const active = rows.reduce((sum, entry) => sum + entry.active, 0);
   const recent = [...rows].sort((a, b) => b.ended_utc - a.ended_utc).slice(0, 3);
@@ -271,7 +318,9 @@ function TaskMetadata({ task, rows, t, date, today }: { task: Task; rows: Sessio
       <time dateTime={due_on}>{date.format(new Date(due_on + 'T00:00:00Z'))}</time></span>}
     {priority && <span><Flag size={14} aria-hidden="true" />{t[priority]}</span>}
     {task.skipped ? <span><SkipForward size={14} aria-hidden="true" />{t.skipped}</span>
-      : repeat && <span><Repeat2 size={14} aria-hidden="true" />{t[repeatLabel[repeat]]}</span>}
+      : repeat && <span><Repeat2 size={14} aria-hidden="true" />{repeat === 'weekdays'
+        ? Array.from({ length: 7 }, (_, day) => day).filter(day => task.details.repeat_days & (1 << day)).map(day => weekdayName(day, locale, 'short')).join(' · ')
+        : t[repeatLabel[repeat]]}</span>}
     {subtasks.length > 0 && <span><ListTodo size={14} aria-hidden="true" />{t.subtasks} {subtasks.filter(step => step.done).length}/{subtasks.length}</span>}
   </div>
   {(notes || rows.length > 0 || estimate !== null) && <details className="task-details">
@@ -282,11 +331,12 @@ function TaskMetadata({ task, rows, t, date, today }: { task: Task; rows: Sessio
   </details>}</>;
 }
 
-function TaskEditor({ task, projects, t, send, close }: {
-  task: Task; projects: string[]; t: Strings; send: Dispatch; close: () => void;
+function TaskEditor({ task, projects, locale, t, send, close }: {
+  task: Task; projects: string[]; locale: Locale; t: Strings; send: Dispatch; close: () => void;
 }) {
   const [tooMany, setTooMany] = useState(false);
-  const [invalidRepeat, setInvalidRepeat] = useState(false);
+  const [invalidRepeat, setInvalidRepeat] = useState<'repeatDateRequired' | 'pickRepeatDays'>();
+  const [repeat, setRepeat] = useState<Repeat | null>(task.details.repeat);
   const [steps, setSteps] = useState(() => task.details.subtasks.map((step, key) => ({ ...step, key })));
   const nextKey = useRef(steps.length);
   const details = task.details;
@@ -299,14 +349,15 @@ function TaskEditor({ task, projects, t, send, close }: {
     const estimate = fields.get('estimate');
     const planned_for = String(fields.get('day') || '') || null;
     const due_on = String(fields.get('due') || '') || null;
-    const repeat = (fields.get('repeat') || null) as Repeat | null;
-    if (repeat && !planned_for && !due_on) { setInvalidRepeat(true); return; }
-    setInvalidRepeat(false);
+    const repeat_days = repeat === 'weekdays' ? fields.getAll('repeat-day').reduce((mask, day) => mask | (1 << Number(day)), 0) : 0;
+    if (repeat && !planned_for && !due_on) { setInvalidRepeat('repeatDateRequired'); return; }
+    if (repeat === 'weekdays' && repeat_days === 0) { setInvalidRepeat('pickRepeatDays'); return; }
+    setInvalidRepeat(undefined);
     if (await send({
       type: 'save_task', id: task.id, title: String(fields.get('title') ?? ''),
       details: {
         project: String(fields.get('project') ?? '').trim() || null, tags,
-        planned_for, due_on, repeat,
+        planned_for, due_on, repeat, repeat_days,
         priority: (fields.get('priority') || null) as Priority | null,
         notes: String(fields.get('notes') || '').trim() || null,
         subtasks: steps.map(({ title, done }) => ({ title, done })),
@@ -321,7 +372,8 @@ function TaskEditor({ task, projects, t, send, close }: {
       <label>{t.dueDate}<input name="due" type="date" min="0001-01-01" max="9999-12-31" defaultValue={details.due_on ?? ''} /></label>
       <label>{t.priority}<select name="priority" defaultValue={details.priority ?? ''}><option value="">{t.noPriority}</option>
         {priorities.map(value => <option key={value} value={value}>{t[value]}</option>)}</select></label>
-      <label>{t.repeat}<select name="repeat" defaultValue={details.repeat ?? ''}><option value="">{t.noRepeat}</option>
+      <label>{t.repeat}<select name="repeat" value={repeat ?? ''}
+        onChange={event => setRepeat((event.currentTarget.value || null) as Repeat | null)}><option value="">{t.noRepeat}</option>
         {repeats.map(value => <option key={value} value={value}>{t[repeatLabel[value]]}</option>)}</select></label>
       <label>{t.taskEstimate}<input name="estimate" type="number" min={1} max={1440} defaultValue={details.estimate_minutes ?? ''} /></label>
       <label>{t.taskProject}<input name="project" maxLength={48} list="focivelo-task-projects" defaultValue={details.project ?? ''} /></label>
@@ -329,6 +381,13 @@ function TaskEditor({ task, projects, t, send, close }: {
         onChange={() => setTooMany(false)} /></label>
       <datalist id="focivelo-task-projects">{projects.map(name => <option key={name} value={name} />)}</datalist>
     </div>
+    {repeat === 'weekdays' && <fieldset className="weekday-picker">
+      <legend>{t.repeatWeekdays}</legend>
+      {Array.from({ length: 7 }, (_, day) => <label key={day} className="check-line">
+        <input name="repeat-day" type="checkbox" value={day} defaultChecked={Boolean(details.repeat_days & (1 << day))}
+          aria-label={weekdayName(day, locale, 'long')} />{weekdayName(day, locale, 'short')}
+      </label>)}
+    </fieldset>}
     <label>{t.notes}<textarea name="notes" maxLength={2000} rows={3} defaultValue={details.notes ?? ''} /></label>
     <fieldset className="subtask-editor">
       <legend>{t.subtasks}</legend>
@@ -347,7 +406,7 @@ function TaskEditor({ task, projects, t, send, close }: {
     </fieldset>
     <small id="task-tags-help">{t.tagsHelp}</small>
     {tooMany && <p className="error" role="alert">{t.tagsLimit}</p>}
-    {invalidRepeat && <p className="error" role="alert">{t.repeatDateRequired}</p>}
+    {invalidRepeat && <p className="error" role="alert">{t[invalidRepeat]}</p>}
     <div className="actions">
       <button type="submit" className="primary"><Save size={17} aria-hidden="true" />{t.save}</button>
       <button type="button" onClick={close}><X size={16} aria-hidden="true" />{t.cancel}</button>

@@ -31,7 +31,7 @@ fn migrates_version_one_database_without_rewriting_legacy_tasks() {
     let version: u32 = db
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
 }
 
 fn clock(ms: u64) -> Clock {
@@ -242,7 +242,7 @@ fn sqlite_reopens_paused_session_and_persists_history_feedback_and_export() {
     assert_eq!(entry.feedback.unwrap().focus, 4);
     assert_eq!(app.data().timer.phase, Phase::Short);
     let json: serde_json::Value = serde_json::from_str(&app.export().unwrap()).unwrap();
-    assert_eq!(json["schema_version"], 4);
+    assert_eq!(json["schema_version"], 5);
     assert_eq!(json["data"]["sessions"][0]["id"], 2);
 }
 

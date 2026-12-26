@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { BatteryLow, CalendarCheck, CircleCheck, CirclePause, Coffee, FileSpreadsheet, Folder, MessageSquareText, Target, Timer } from 'lucide-react';
-import type { Dispatch, Locale, Session, Task } from '../contracts';
+import type { Context, Dispatch, Locale, Session, Task } from '../contracts';
 import type { Strings } from '../i18n';
 import { dateValue, dayOffset, duration, exportSessions, totals } from './format';
 import { History, MetricCard } from './History';
@@ -37,6 +37,8 @@ export function Statistics({ rows, tasks, locale, send, t }: { rows: Session[]; 
   const [custom, setCustom] = useState<Period>();
   const [compare, setCompare] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const [context, setContext] = useState<Context | ''>('');
+  const [source, setSource] = useState<'timer' | 'manual' | ''>('');
   const now = new Date();
   const today = dateValue(now);
   const defaultPeriod = { start: dayOffset(0, now), days: 1 };
@@ -44,7 +46,9 @@ export function Statistics({ rows, tasks, locale, send, t }: { rows: Session[]; 
     start: dayOffset(1 - daysByPreset[preset], now), days: daysByPreset[preset],
   };
   const previous = { start: dayOffset(-selected.days, selected.start), days: selected.days };
-  const current = sessionsIn(rows, selected);
+  const filtered = rows.filter(row => (!context || row.context === context)
+    && (!source || row.manual === (source === 'manual')));
+  const current = sessionsIn(filtered, selected);
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   type Totals = ReturnType<typeof totals>;
   const average = (result: Totals, sum: number) => result.ratings ? `${number.format(sum / result.ratings)}/5` : t.noRatings;
@@ -60,7 +64,7 @@ export function Statistics({ rows, tasks, locale, send, t }: { rows: Session[]; 
     { label: t.ratings, icon: MessageSquareText, measure: (result: Totals) => number.format(result.ratings) },
   ];
   const present = totals(current);
-  const earlier = compare ? totals(sessionsIn(rows, previous)) : null;
+  const earlier = compare ? totals(sessionsIn(filtered, previous)) : null;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
 
   function periodLabel(period: Period) {
@@ -94,6 +98,15 @@ export function Statistics({ rows, tasks, locale, send, t }: { rows: Session[]; 
           <button type="submit"><CalendarCheck size={17} aria-hidden="true" />{t.applyPeriod}</button>
         </form>}
         {invalid && <p className="notice error" role="alert">{t.invalidPeriod}</p>}
+        <div className="fields display-options">
+          <label>{t.context}<select value={context} onChange={event => setContext(event.currentTarget.value as typeof context)}>
+            <option value="">{t.allContexts}</option>
+            {(['work', 'study', 'reading'] as const).map(item => <option key={item} value={item}>{t[item]}</option>)}
+          </select></label>
+          <label>{t.sessionSource}<select value={source} onChange={event => setSource(event.currentTarget.value as typeof source)}>
+            <option value="">{t.allSources}</option><option value="timer">{t.timerFocus}</option><option value="manual">{t.manualFocus}</option>
+          </select></label>
+        </div>
         <label className="check-line"><input type="checkbox" checked={compare} onChange={event => setCompare(event.currentTarget.checked)} />{t.comparePrevious}</label>
       </div>
       {earlier ? <table className="stats-table">
@@ -130,7 +143,7 @@ export function Statistics({ rows, tasks, locale, send, t }: { rows: Session[]; 
       </details>
       <ProjectFocus rows={current} locale={locale} t={t} />
     </section>
-    <History key={`${+selected.start}/${selected.days}`} rows={current} tasks={tasks} locale={locale} send={send} t={t} />
+    <History key={`${+selected.start}/${selected.days}/${context}/${source}`} rows={current} tasks={tasks} locale={locale} send={send} t={t} />
   </>;
 }
 

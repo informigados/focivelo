@@ -41,7 +41,7 @@ test('compares equal calendar days across DST and exports only the selected sess
   backup.data.sessions = [
     session(1, '2026-03-08T04:59:59Z', 60_000),
     session(2, '2026-03-08T05:00:00Z', 120_000, 4),
-    session(3, '2026-03-09T03:59:59Z', 180_000),
+    { ...session(3, '2026-03-09T03:59:59Z', 180_000), context: 'study' },
     session(4, '2026-03-09T04:00:00Z', 360_000, 2),
   ];
   const restore = page.getByRole('button', { name: 'Restaurar backup JSON' });
@@ -69,6 +69,14 @@ test('compares equal calendar days across DST and exports only the selected sess
 
   const csv = await contents(await downloadFrom(page, 'Baixar CSV do período'));
   expect(csv.split('\r\n').slice(1).map(row => row.split(',')[0])).toEqual(['2', '3']);
+  const context = page.getByRole('combobox', { name: 'Contexto' });
+  await context.selectOption('study');
+  await expect(table.getByRole('row', { name: /Tempo de foco/ }).getByRole('cell')).toHaveText(['3 min', '0 min']);
+  const source = page.getByRole('combobox', { name: 'Origem da sessão' });
+  await source.selectOption('manual');
+  await expect(table.getByRole('row', { name: /Tempo de foco/ }).getByRole('cell')).toHaveText(['0 min', '0 min']);
+  await source.selectOption('');
+  await context.selectOption('');
   await page.screenshot({ path: info.outputPath('estatisticas.png'), fullPage: true });
   await page.setViewportSize({ width: 320, height: 740 });
   await expect(table).toBeVisible();

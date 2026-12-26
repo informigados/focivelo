@@ -8,6 +8,10 @@ test('persists the counter effect and disables motion on request', async ({ page
   const effect = page.getByRole('combobox', { name: 'Efeito do contador', exact: true });
   await effect.selectOption('fade');
   await expect(page.locator('html')).toHaveAttribute('data-counter', 'fade');
+  const preview = page.getByRole('button', { name: 'Reproduzir prévia', exact: true });
+  await preview.click();
+  await expect(preview).toBeDisabled();
+  await expect(page.locator('.counter-preview .clock-fade')).toHaveText('25:00');
   await page.reload();
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
   await expect(effect).toHaveValue('fade');

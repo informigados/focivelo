@@ -228,6 +228,10 @@ test('plans recurring work, records manual focus, and reviews offline MCP change
   await updated.getByRole('button', { name: 'Excluir registro manual' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Confirmar' }).click();
   await expect(page.getByRole('progressbar', { name: 'Meta diária' })).toHaveAttribute('value', '0');
+  await page.getByRole('button', { name: 'Foco', exact: true }).click();
+  await expect(page.getByRole('progressbar', { name: 'Meta diária' })).toHaveAttribute('max', '30');
+  await page.getByRole('button', { name: 'Meta diária', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Meu ritmo', level: 1 })).toBeVisible();
 
   await page.getByRole('button', { name: 'Tarefas', exact: true }).click();
   const quickAdd = page.getByRole('textbox', { name: 'Adicionar tarefa' });
@@ -282,4 +286,38 @@ test('paginates the session history without changing the totals', async ({ page 
   await expect(rows).toHaveCount(1);
   await page.getByRole('button', { name: 'Página anterior', exact: true }).click();
   await expect(rows).toHaveCount(20);
+});
+
+test('schedules chosen weekdays and archives and restores a reviewed selection', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await open(page);
+  await page.getByRole('button', { name: 'Tarefas', exact: true }).click();
+  const add = page.getByRole('textbox', { name: 'Adicionar tarefa' });
+  await add.fill('Revisão de sexta');
+  await add.press('Enter');
+  await page.getByRole('button', { name: 'Editar Revisão de sexta' }).click();
+  await page.getByLabel('Data planejada').fill('2026-12-25');
+  await page.getByRole('combobox', { name: 'Repetição' }).selectOption('weekdays');
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Escolha pelo menos um dia');
+  await page.getByRole('checkbox', { name: 'segunda-feira' }).check();
+  await page.getByRole('checkbox', { name: 'sexta-feira' }).check();
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Revisão de sexta' }).click();
+  await expect(page.locator('time[datetime="2026-12-28"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Selecionar tarefas' }).click();
+  await page.getByRole('checkbox', { name: 'Selecionar nesta página' }).check();
+  await page.getByRole('button', { name: 'Arquivar seleção' }).click();
+  await expect(page.getByRole('dialog')).toContainText('2 tarefas');
+  await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await expect(page.locator('.task-list > li')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Arquivadas' }).click();
+  await page.getByRole('button', { name: 'Selecionar tarefas' }).click();
+  await page.getByRole('checkbox', { name: 'Selecionar nesta página' }).check();
+  await page.getByRole('button', { name: 'Restaurar seleção' }).click();
+  await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await expect(page.locator('.task-list > li')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Caixa de entrada' }).click();
+  await expect(page.locator('.task-list > li')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

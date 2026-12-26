@@ -39,3 +39,11 @@ test('plays milestones at 25, 50 and 75 percent without replay after a pause or 
   assert.equal(nextCue(running, { ...running, at: 21_000, elapsed: 60_000 }), undefined);
   assert.equal(nextCue(running, { ...running, planned: null, elapsed: 60_000 }), undefined);
 });
+
+test('can play progress only halfway through', () => {
+  for (const elapsed of [60_000, 120_000, 180_000]) {
+    const before = { ...running, at: 20_000 + elapsed - 1000, elapsed: elapsed - 1000 };
+    assert.equal(nextCue(before, { ...before, at: before.at + 1000, elapsed }, 2),
+      elapsed === 120_000 ? 'progress' : undefined);
+  }
+});

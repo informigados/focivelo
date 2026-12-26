@@ -66,20 +66,24 @@ function Goals({ goals, rows, context, locale, send, t }: {
   </section>;
 }
 
-function Daily({ goal, rows, send, t }: { goal: DailyGoal | null; rows: Session[]; send: Dispatch; t: Strings }) {
-  const [unit, setUnit] = useState<DailyGoal['unit'] | ''>(goal?.unit ?? '');
+export function DailyProgress({ goal, rows, t }: { goal: DailyGoal; rows: Session[]; t: Strings }) {
   const now = new Date();
   const start = +dayOffset(0, now);
   const today = rows.filter(row => row.phase === 'focus' && !row.uncertain && row.ended_utc >= start && row.ended_utc <= +now);
-  const progress = goal?.unit === 'sessions' ? today.filter(row => !row.manual && row.result === 'completed').length
+  const progress = goal.unit === 'sessions' ? today.filter(row => !row.manual && row.result === 'completed').length
     : Math.floor(today.reduce((sum, row) => sum + row.active, 0) / 60_000);
+  return <div className="daily-progress">
+    <progress aria-label={t.dailyGoal} max={goal.target} value={Math.min(progress, goal.target)} />
+    <strong>{progress} / {goal.target} {goal.unit === 'minutes' ? t.min : t.goalSessions.toLocaleLowerCase()}</strong>
+  </div>;
+}
+
+function Daily({ goal, rows, send, t }: { goal: DailyGoal | null; rows: Session[]; send: Dispatch; t: Strings }) {
+  const [unit, setUnit] = useState<DailyGoal['unit'] | ''>(goal?.unit ?? '');
   return <section className="panel wide-panel">
     <div className="panel-head"><h2>{t.dailyGoal}</h2><Target size={19} aria-hidden="true" /></div>
     <p className="muted">{t.dailyGoalHelp}</p>
-    {goal && <div className="daily-progress">
-      <progress aria-label={t.dailyGoal} max={goal.target} value={Math.min(progress, goal.target)} />
-      <strong>{progress} / {goal.target} {goal.unit === 'minutes' ? t.min : t.goalSessions.toLocaleLowerCase()}</strong>
-    </div>}
+    {goal && <DailyProgress goal={goal} rows={rows} t={t} />}
     <form className="fields daily-goal" onSubmit={event => {
       event.preventDefault();
       const target = Number(new FormData(event.currentTarget).get('target'));
