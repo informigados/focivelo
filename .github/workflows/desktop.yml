@@ -53,13 +53,10 @@ jobs:
             }
           }
           Write-Host "WebView2 Runtime $(Get-WebView2Version)"
-      - if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Get-Volume -DriveLetter C,D | Format-Table DriveLetter,FileSystem
-          Write-Host "Runner session $((Get-Process -Id $PID).SessionId), shell process $((Get-Process explorer -ErrorAction SilentlyContinue).SessionId)"
-          $env:FOCIVELO_E2E_TEMP = Join-Path $env:LOCALAPPDATA 'Temp'
-          npm run test:e2e
+      - name: Exercise Windows desktop through UI Automation
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/test-windows-desktop.ps1
       - if: runner.os == 'Windows'
         run: |
           npm run tauri -- build --bundles nsis
