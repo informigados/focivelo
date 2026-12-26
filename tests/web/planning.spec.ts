@@ -71,6 +71,19 @@ test('plans tasks for Today, filters details, and keeps the plan after reopening
   await expect(page.getByRole('checkbox', { name: 'Revisar vetores' })).toBeVisible();
   await checkNarrowView(page);
   await page.screenshot({ path: info.outputPath('tarefas-320.png') });
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Organizar livros' })).toBeVisible();
+  await page.getByRole('button', { name: 'Arquivar Organizar livros' }).click();
+  await page.getByRole('button', { name: 'Arquivadas', exact: true }).click();
+  const remove = page.getByRole('button', { name: 'Excluir tarefa Organizar livros' });
+  await remove.click();
+  await expect(page.getByRole('button', { name: 'Cancelar', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await expect(remove).toHaveCount(0);
+  await expect(page.getByRole('searchbox', { name: 'Buscar tarefas' })).toBeFocused();
 
   await page.reload();
   await page.getByRole('button', { name: 'Tarefas', exact: true }).click();

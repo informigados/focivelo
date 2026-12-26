@@ -25,15 +25,15 @@ try {
     try {
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $binary, 'Focivelo.exe') | Out-Null
         $archive.CreateEntry('portable.flag') | Out-Null
-        $readme = $archive.CreateEntry('LEIA-ME.txt')
+        $readme = $archive.CreateEntry('README.txt')
         $writer = [IO.StreamWriter]::new($readme.Open(), [Text.UTF8Encoding]::new($true))
         try {
             $writer.WriteLine(@'
-Focivelo portátil
-Extraia o ZIP para uma pasta em que você tenha permissão de gravação.
-Abra Focivelo.exe. O WebView2 Runtime precisa estar instalado no Windows.
-Os dados são criados na pasta Focivelo-dados, ao lado do executável.
-Para mover ou copiar os dados, encerre o Focivelo antes de mover a pasta inteira.
+Focivelo Portable
+Extract the ZIP to a folder where you have write permission.
+Open Focivelo.exe. Windows needs the Microsoft Edge WebView2 Runtime.
+The app stores its data in the Focivelo-dados folder next to the executable.
+Quit Focivelo before moving or copying the entire folder.
 '@)
         } finally {
             $writer.Dispose()

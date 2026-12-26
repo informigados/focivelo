@@ -25,6 +25,7 @@ enum ProjectLink {
     Informigados,
     AlexBrito,
     Repository,
+    Studio,
 }
 
 #[tauri::command]
@@ -36,6 +37,7 @@ fn open_project_link(window: WebviewWindow, destination: ProjectLink) -> Result<
         ProjectLink::Informigados => "https://github.com/informigados",
         ProjectLink::AlexBrito => "https://github.com/alexbritodev",
         ProjectLink::Repository => "https://github.com/informigados/focivelo",
+        ProjectLink::Studio => "https://informigados.com.br/",
     };
     window
         .opener()

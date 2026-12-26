@@ -41,7 +41,7 @@ export function More({ t, web, shortcuts, openProjectLink }: {
         <div><dt><kbd>Esc</kbd></dt><dd>{web ? t.escapeWebHelp : t.escapeHelp}</dd></div>
       </dl>
     </section>
-    <section className="panel wide-panel">
+    <section className="panel wide-panel wide-span">
       <h2 id="more-science" tabIndex={-1}>{t.science}</h2><p>{t.scienceBody}</p>
     </section>
     <section className="panel wide-panel help-panel about-panel">

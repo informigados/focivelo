@@ -156,6 +156,9 @@ pub enum Action {
         id: u64,
         archived: bool,
     },
+    DeleteTask {
+        id: u64,
+    },
     SelectTask {
         id: Option<u64>,
     },
@@ -350,6 +353,7 @@ impl Engine {
                     self.data.selected = None;
                 }
             }
+            Action::DeleteTask { id } => self.delete_task(id)?,
             Action::SelectTask { id } => {
                 if let Some(id) = id {
                     let task = self.task(id)?;

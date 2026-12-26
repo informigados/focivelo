@@ -1,6 +1,31 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('fills the desktop workspace and keeps navigation labels in one row when narrowed', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByRole('timer')).toBeVisible();
+  await page.getByRole('button', { name: 'Tarefas', exact: true }).click();
+  const main = page.getByRole('main');
+  const tasks = main.getByRole('region', { name: 'Tarefas' });
+  expect((await tasks.boundingBox())!.width / (await main.boundingBox())!.width).toBeGreaterThan(0.9);
+  await expect(tasks.getByRole('button', { name: 'Arquivadas' })).toHaveCSS('white-space', 'nowrap');
+  const footer = page.getByRole('contentinfo');
+  await expect(footer).toContainText(`${await page.evaluate(() => new Date().getFullYear())} © Focivelo`);
+  await expect(footer.getByRole('link', { name: 'INformigados' })).toHaveAttribute('href', 'https://informigados.com.br/');
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  const settings = page.getByRole('navigation', { name: 'Seções de ajustes' });
+  const first = settings.getByRole('link').first();
+  const last = settings.getByRole('link').last();
+  expect((await first.boundingBox())!.y).toBe((await last.boundingBox())!.y);
+  await page.screenshot({ path: info.outputPath('settings-1920.png') });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await last.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Dados e privacidade' })).toBeFocused();
+  expect(await settings.evaluate(nav => nav.scrollWidth > nav.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 test('persists display controls and respects the keyboard shortcut preference', async ({ page, browserName }, info) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/');

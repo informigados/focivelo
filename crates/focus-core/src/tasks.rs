@@ -101,6 +101,24 @@ impl Engine {
             .find(|task| task.id == id)
             .ok_or("invalid")
     }
+
+    pub(super) fn delete_task(&mut self, id: u64) -> Result<(), &'static str> {
+        if !self.task(id)?.archived {
+            return Err("invalid");
+        }
+        self.data.tasks.retain(|task| task.id != id);
+        for session in self
+            .data
+            .sessions
+            .iter_mut()
+            .chain(self.data.timer.entry.iter_mut())
+        {
+            if session.task_id == Some(id) {
+                session.task_id = None;
+            }
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn task_title(title: &str) -> Result<String, &'static str> {

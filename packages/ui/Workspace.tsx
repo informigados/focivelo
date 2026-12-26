@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { Activity, BarChart3, CheckSquare, CircleHelp, Clock3, CornerDownRight, Expand, HardDrive, Maximize, Minimize, Moon, PanelTop, RotateCw, Settings2, Shrink, Sun } from 'lucide-react';
+import { Activity, BarChart3, CheckSquare, CircleHelp, Clock3, CornerDownRight, Expand, ExternalLink, HardDrive, Maximize, Minimize, Moon, PanelTop, RotateCw, Settings2, Shrink, Sun } from 'lucide-react';
 import type { AppPort, ShellMode } from '../contracts';
 import { strings } from '../i18n';
 import { Daily, History, WeekBars } from './History';
@@ -37,6 +37,7 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
   const background = useBackground(!widget && current !== null);
   const sounds = useSounds(!widget && current !== null, current);
   const [page, setPage] = useState<Page>('focus');
+  const [footerLinkError, setFooterLinkError] = useState(false);
   const [immersive, setImmersive] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const fullscreenPending = useRef(false);
@@ -182,6 +183,7 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
         </div>
       </header>
       {notice}
+      <div className={`page-content page-${page}`}>
       {page === 'focus' && <div className="focus-layout">
         <Timer view={view} at={current.at} t={t} send={send} immersive={immersive} />
         {!immersive && <div className="context-column">
@@ -213,6 +215,18 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
         </div>
         <More t={t} web={web} shortcuts={preferences.appearance.timer_shortcut} openProjectLink={port.openProjectLink} />
       </>}
+      </div>
     </main>
+    {!immersive && <footer className="workspace-footer">
+      <p>{new Date().getFullYear()} © Focivelo - {t.footerTagline}</p>
+      <p>{t.footerRights}</p>
+      <p>{t.footerCredit}{' '}<a href="https://informigados.com.br/" target="_blank" rel="noopener noreferrer" onClick={event => {
+        if (!port.openProjectLink) return;
+        event.preventDefault();
+        setFooterLinkError(false);
+        void port.openProjectLink('studio').catch(() => setFooterLinkError(true));
+      }}>INformigados<ExternalLink size={13} aria-hidden="true" /></a>.</p>
+      {footerLinkError && <p role="alert">{t.projectLinkError}</p>}
+    </footer>}
   </div>;
 }

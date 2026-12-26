@@ -20,15 +20,15 @@ Focivelo is a local-first focus timer for study, work, and reading. Plan your ta
 ## ✨ Core Features
 
 - Focus and break presets, a count-up timer, and custom intervals.
-- Task planning with a Today view, projects, tags, estimates, and session links.
+- Task planning with a Today view, projects, tags, estimates, session links, and permanent deletion from the archive with confirmation. Linked sessions stay in the history.
 - Session history, date comparisons, filtered CSV export, and JSON backup and restore.
 - Optional weekly goals and rhythm suggestions for each context. A suggestion changes the adaptive preset only after approval.
 - A synchronized desktop mini timer with three layouts, configurable size and placement, and optional always-on-top behavior.
 - Close the main window to keep the timer running in the system tray when available. Choose **Quit** from the tray to pause, save, and exit.
 - Light, dark, and system themes, adjustable text size and contrast, reduced motion, and interfaces in English, Brazilian Portuguese, European Portuguese, and Spanish.
-- Keyboard navigation between settings sections, a focused desktop full-screen view, and offline help.
+- Responsive workspace panels, single-row navigation between settings sections, a focused desktop full-screen view, and offline help.
 - Personal background images stored locally and optional sign-in startup on installed Windows builds.
-- Optional timer cues from local WAV files, with individual events, preview, volume, and mute.
+- Three built-in timer cues and optional local audio imports, with preview, volume, global mute, and per-event switches. Supported imports are MP3, PCM WAV, M4A, and OGG, depending on device codecs, up to three seconds and 1 MiB each.
 
 ## 📦 Platform Status
 
@@ -39,7 +39,7 @@ Focivelo is a local-first focus timer for study, work, and reading. Plan your ta
 | macOS and Linux | Build workflows are prepared. Native runtime and distribution checks are pending. |
 | Android and iOS | Planned. |
 
-The [Windows v1.0.0 release](https://github.com/informigados/focivelo/releases/tag/v1.0.0) includes an unsigned NSIS installer, a portable ZIP, and SHA-256 checksums. Both Windows packages use the Microsoft Edge WebView2 Runtime.
+The [Windows releases](https://github.com/informigados/focivelo/releases) provide an unsigned NSIS installer, a portable ZIP, and SHA-256 checksums. Both Windows packages use the Microsoft Edge WebView2 Runtime.
 
 ## ⚡ Quick Start
 

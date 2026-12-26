@@ -2,10 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import type { AppPort } from '../contracts';
 import { nextCue, type Cue, type CueSample } from './soundCues';
 
-type Clip = { bytes: ArrayBuffer; name: string; enabled: boolean };
-type Preferences = { muted: boolean; volume: number; clips: Partial<Record<Cue, Clip>> };
-const defaults: Preferences = { muted: true, volume: 40, clips: {} };
+export const soundPresets = ['wood', 'glass', 'chime'] as const;
+export type SoundPreset = typeof soundPresets[number];
+type CustomClip = { bytes: ArrayBuffer; name: string; enabled: boolean; preset?: never };
+type Clip = CustomClip | { preset: SoundPreset; enabled: boolean };
+type Preferences = { muted: boolean; volume: number; clips: Partial<Record<Cue, Clip>>; customClips?: Partial<Record<Cue, CustomClip>> };
+const defaults: Preferences = { muted: true, volume: 40, clips: {
+  focusStart: { preset: 'wood', enabled: false }, restStart: { preset: 'wood', enabled: false },
+  progress: { preset: 'glass', enabled: false }, focusEnd: { preset: 'chime', enabled: false },
+  restEnd: { preset: 'glass', enabled: false },
+} };
 const preferenceKey = 'preferences';
+const maxSeconds = 3;
+const maxBytes = 1024 * 1024;
+export const soundExtensions = ['mp3', 'wav', 'm4a', 'ogg'] as const;
 
 function validateWave(bytes: ArrayBuffer) {
   const view = new DataView(bytes);
@@ -32,7 +42,35 @@ function validateWave(bytes: ArrayBuffer) {
     }
     offset = start + size + (size % 2);
   }
-  if (!rate || !dataSize || dataSize > 3 * rate) throw 'format';
+  if (!rate || !dataSize || dataSize > maxSeconds * rate) throw 'format';
+}
+
+async function decodeToWave(bytes: ArrayBuffer): Promise<ArrayBuffer> {
+  const sampleRate = 24_000;
+  const decoder = new OfflineAudioContext(1, 1, sampleRate);
+  const samples = await decoder.decodeAudioData(bytes);
+  if (!samples.length || samples.duration > maxSeconds || samples.numberOfChannels > 2) throw 'format';
+  const wave = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(wave);
+  new Uint8Array(wave).set(new TextEncoder().encode('RIFF'), 0);
+  view.setUint32(4, wave.byteLength - 8, true);
+  new Uint8Array(wave).set(new TextEncoder().encode('WAVEfmt '), 8);
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  new Uint8Array(wave).set(new TextEncoder().encode('data'), 36);
+  view.setUint32(40, samples.length * 2, true);
+  const left = samples.getChannelData(0);
+  const right = samples.getChannelData(samples.numberOfChannels - 1);
+  for (let frame = 0; frame < samples.length; frame++) {
+    const sample = Math.max(-1, Math.min(1, (left[frame]! + right[frame]!) / 2));
+    view.setInt16(44 + frame * 2, Math.round(sample * 32767), true);
+  }
+  return wave;
 }
 
 async function storedSounds(data?: Preferences): Promise<Preferences | undefined> {
@@ -55,11 +93,15 @@ async function storedSounds(data?: Preferences): Promise<Preferences | undefined
   }
 }
 
-async function readClip(file: File): Promise<Clip> {
-  if (file.size < 44 || file.size > 1024 * 1024) throw new Error('format');
+async function readClip(file: File): Promise<CustomClip> {
+  const extension = file.name.split('.').at(-1)?.toLowerCase();
+  if (file.size < 44 || file.size > maxBytes || !soundExtensions.some(format => format === extension)) throw 'format';
   const bytes = await file.arrayBuffer();
-  validateWave(bytes);
-  return { bytes, name: file.name, enabled: false };
+  if (extension === 'wav') {
+    validateWave(bytes);
+    return { bytes, name: file.name, enabled: false };
+  }
+  return { bytes: await decodeToWave(bytes), name: file.name, enabled: false };
 }
 
 export function useSounds(enabled: boolean, current: AppPort['current']) {
@@ -72,11 +114,17 @@ export function useSounds(enabled: boolean, current: AppPort['current']) {
   const snapshot = useRef(current);
   const player = useRef<HTMLAudioElement | null>(null);
 
+  function customClip(config: Preferences, cue: Cue) {
+    const selected = config.clips[cue];
+    return selected?.preset === undefined && selected ? selected : config.customClips?.[cue];
+  }
+
   async function play(clip: Clip, volume: number) {
     active.current?.();
     const element = player.current ?? new Audio();
     player.current = element;
-    const url = URL.createObjectURL(new Blob([clip.bytes], { type: 'audio/wav' }));
+    const custom = clip.preset === undefined;
+    const url = custom ? URL.createObjectURL(new Blob([clip.bytes], { type: 'audio/wav' })) : `/sounds/${clip.preset}.wav`;
     let cancelled = false;
     function release() {
       if (active.current !== stop) return;
@@ -84,7 +132,7 @@ export function useSounds(enabled: boolean, current: AppPort['current']) {
       element.onended = element.onerror = null;
       element.pause();
       element.removeAttribute('src');
-      URL.revokeObjectURL(url);
+      if (custom) URL.revokeObjectURL(url);
     }
     function stop() {
       cancelled = true;
@@ -158,8 +206,19 @@ export function useSounds(enabled: boolean, current: AppPort['current']) {
     active.current?.();
   }
 
+  function saveClip(cue: Cue, clip: Clip | undefined, custom: CustomClip | undefined) {
+    const config = latest.current;
+    const clips = { ...config.clips };
+    const customClips = { ...config.customClips };
+    if (clip) clips[cue] = clip;
+    else delete clips[cue];
+    if (custom && (!clip || clip.preset !== undefined)) customClips[cue] = custom;
+    else delete customClips[cue];
+    return save({ ...config, clips, customClips });
+  }
+
   return {
-    settings, available, storageFailed,
+    settings, available, storageFailed, customClip: (cue: Cue) => customClip(settings, cue),
     setMuted(muted: boolean) {
       if (muted) active.current?.();
       return save({ ...latest.current, muted });
@@ -167,10 +226,14 @@ export function useSounds(enabled: boolean, current: AppPort['current']) {
     setVolume: (volume: number) => save({ ...latest.current, volume }),
     async setClip(cue: Cue, file: File | null) {
       const clip = file ? await readClip(file).catch(() => { throw 'format'; }) : undefined;
-      const clips = { ...latest.current.clips };
-      if (clip) clips[cue] = clip;
-      else delete clips[cue];
-      await save({ ...latest.current, clips });
+      await saveClip(cue, clip, undefined);
+    },
+    selectSource(cue: Cue, source: SoundPreset | 'custom' | '') {
+      const config = latest.current;
+      const custom = customClip(config, cue);
+      const enabled = config.clips[cue]?.enabled ?? false;
+      const clip = source === 'custom' ? custom && { ...custom, enabled } : source ? { preset: source, enabled } : undefined;
+      return saveClip(cue, clip, custom);
     },
     async enableClip(cue: Cue, enabled: boolean) {
       const clip = latest.current.clips[cue];

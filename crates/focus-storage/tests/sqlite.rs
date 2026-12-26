@@ -48,6 +48,49 @@ fn send(app: &mut Runtime, action: Action, ms: u64) {
 }
 
 #[test]
+fn deleting_an_archived_task_preserves_sessions_and_detaches_the_active_timer() {
+    let path = tempdir().unwrap();
+    {
+        let mut app = Runtime::open(path.path()).unwrap();
+        send(
+            &mut app,
+            Action::AddTask {
+                title: "Focus".into(),
+            },
+            0,
+        );
+        let id = app.data().tasks[0].id;
+        assert_eq!(
+            app.dispatch(Action::DeleteTask { id }, app.data().revision, clock(0))
+                .unwrap_err(),
+            "invalid"
+        );
+        send(&mut app, Action::SelectTask { id: Some(id) }, 0);
+        send(&mut app, Action::Start, 0);
+        send(&mut app, Action::Finish, 1500);
+        send(
+            &mut app,
+            Action::SelectPhase {
+                phase: Phase::Focus,
+            },
+            1500,
+        );
+        send(&mut app, Action::Start, 1500);
+        send(&mut app, Action::Pause, 3000);
+        send(&mut app, Action::ArchiveTask { id, archived: true }, 3000);
+        send(&mut app, Action::DeleteTask { id }, 3000);
+    }
+    let app = Runtime::open(path.path()).unwrap();
+    assert!(app.data().tasks.is_empty());
+    assert_eq!(app.data().timer.status, Status::Paused);
+    assert_eq!(app.data().timer.entry.as_ref().unwrap().task_id, None);
+    assert_eq!(app.data().sessions.len(), 1);
+    assert_eq!(app.data().sessions[0].active, 1500);
+    assert_eq!(app.data().sessions[0].task_id, None);
+    assert!(app.export().is_ok());
+}
+
+#[test]
 fn sqlite_reopens_paused_session_and_persists_history_feedback_and_export() {
     let path = tempdir().unwrap();
     {

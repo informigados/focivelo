@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
-import { Archive, CalendarDays, Check, Clock3, Folder, Inbox, ListTodo, Pencil, Plus, RotateCcw, Save, Tag, Target, X } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Archive, CalendarDays, Check, Clock3, Folder, Inbox, ListTodo, Pencil, Plus, RotateCcw, Save, Tag, Target, Trash2, X } from 'lucide-react';
 import type { Dispatch, Locale, Task, TaskDetails } from '../contracts';
 import type { Strings } from '../i18n';
 import { dateValue } from './format';
+import { Confirm } from './Timer';
 
 const tabs = { inbox: Inbox, today: CalendarDays, archived: Archive };
 const keyFor = (name: string) => name.toLowerCase();
@@ -26,6 +27,8 @@ export function Tasks({ tasks, selected, t, locale, send, compact = false, open 
   const [query, setQuery] = useState('');
   const [project, setProject] = useState('');
   const [tag, setTag] = useState('');
+  const [deleting, setDeleting] = useState<Task | null>(null);
+  const searchField = useRef<HTMLInputElement>(null);
   const today = dateValue(new Date());
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const projects = compact ? [] : names(tasks.flatMap(task => task.details.project ? [task.details.project] : []), locale);
@@ -69,7 +72,7 @@ export function Tasks({ tasks, selected, t, locale, send, compact = false, open 
       <small>{pending} {pending === 1 ? t.pendingOne : t.pending}</small>
     </div>
     {!compact && <>
-      <input className="task-search" type="search" aria-label={t.search} placeholder={t.search} value={query} onChange={e => setQuery(e.currentTarget.value)} />
+      <input ref={searchField} className="task-search" type="search" aria-label={t.search} placeholder={t.search} value={query} onChange={e => setQuery(e.currentTarget.value)} />
       {(projects.length > 0 || tags.length > 0) && <div className="fields task-filters">
         {projects.length > 0 && <label>{t.filterProject}<select value={activeProject} onChange={e => setProject(e.currentTarget.value)}>
           <option value="">{t.allProjects}</option>{projects.map(name => <option key={keyFor(name)} value={keyFor(name)}>{name}</option>)}
@@ -78,6 +81,9 @@ export function Tasks({ tasks, selected, t, locale, send, compact = false, open 
           <option value="">{t.allTags}</option>{tags.map(name => <option key={keyFor(name)} value={keyFor(name)}>{name}</option>)}
         </select></label>}
       </div>}
+      {(query || activeProject || activeTag) && <button type="button" className="text-button" onClick={() => {
+        setQuery(''); setProject(''); setTag(''); searchField.current?.focus();
+      }}><X size={16} aria-hidden="true" />{t.clearTaskFilters}</button>}
     </>}
     {!rows.length && <p className="empty">{tab === 'today' && !search && !activeProject && !activeTag ? t.emptyToday : t.emptyTasks}</p>}
     <ul className="task-list">
@@ -98,6 +104,11 @@ export function Tasks({ tasks, selected, t, locale, send, compact = false, open 
             {!row.archived && <button className="icon-button" aria-label={`${t.edit} ${row.title}`} title={t.edit} onClick={() => setEditing(row.id)}><Pencil size={16} aria-hidden="true" /></button>}
             <button className="icon-button" aria-label={`${row.archived ? t.restore : t.archive} ${row.title}`} title={row.archived ? t.restore : t.archive}
               onClick={() => void send({ type: 'archive_task', id: row.id, archived: !row.archived })}>{row.archived ? <RotateCcw size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}</button>
+            {row.archived && <button className="icon-button" aria-label={`${t.deleteTask} ${row.title}`} title={t.deleteTask}
+              onClick={event => {
+                event.currentTarget.focus();
+                setDeleting(row);
+              }}><Trash2 size={16} aria-hidden="true" /></button>}
           </>}
           </div>
           {!compact && <TaskMetadata details={row.details} t={t} date={date} />}
@@ -109,6 +120,10 @@ export function Tasks({ tasks, selected, t, locale, send, compact = false, open 
       <button className="icon-button" aria-label={t.addTask} title={t.addTask}><Plus size={19} aria-hidden="true" /></button>
     </form>}
     {compact && open && visible.length > 4 && <button className="text-button" onClick={open}><ListTodo size={17} aria-hidden="true" />{t.fullTasks}</button>}
+    {deleting && <Confirm title={`${t.deleteTask} · ${deleting.title}`} text={t.deleteTaskPrompt} t={t}
+      onClose={() => setDeleting(null)} onAccept={() => void send({ type: 'delete_task', id: deleting.id }).then(ok => {
+        if (ok) searchField.current?.focus();
+      })} />}
   </section>;
 }
 

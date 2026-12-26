@@ -54,7 +54,8 @@ export type Action =
   | { type: 'add_task'; title: string } | { type: 'rename_task'; id: number; title: string }
   | { type: 'save_task'; id: number | null; title: string; details: TaskDetails }
   | { type: 'complete_task'; id: number; done: boolean }
-  | { type: 'archive_task'; id: number; archived: boolean } | { type: 'select_task'; id: number | null }
+  | { type: 'archive_task'; id: number; archived: boolean } | { type: 'delete_task'; id: number }
+  | { type: 'select_task'; id: number | null }
   | { type: 'set_locale'; locale: Locale } | { type: 'set_theme'; theme: Theme }
   | { type: 'set_contrast'; contrast: Contrast } | { type: 'set_text_scale'; scale: TextScale }
   | { type: 'set_backdrop'; backdrop: Backdrop } | { type: 'set_timer_shortcut'; enabled: boolean }
@@ -67,7 +68,7 @@ export type Action =
   | { type: 'decide'; id: number; accept: boolean };
 export type Dispatch = (action: Action) => Promise<boolean>;
 export type ShellMode = 'desktop' | 'widget' | 'web';
-export type ProjectLink = 'informigados' | 'alex-brito' | 'repository';
+export type ProjectLink = 'informigados' | 'alex-brito' | 'repository' | 'studio';
 export type ShellCommand = 'open_widget' | 'close_widget' | 'export_data' | 'enter_fullscreen' | 'leave_fullscreen';
 export type AppPort = {
   current: { view: Snapshot; at: number } | null;

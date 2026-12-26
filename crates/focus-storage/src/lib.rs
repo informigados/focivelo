@@ -86,10 +86,14 @@ impl Store {
         Ok(data)
     }
 
-    fn save(&mut self, data: &Data, session: Option<u64>) -> StorageResult<()> {
+    fn save<'a>(
+        &mut self,
+        data: &Data,
+        sessions: impl IntoIterator<Item = &'a Session>,
+    ) -> StorageResult<()> {
         let tx = self.db.transaction()?;
         Self::write_state(&tx, data)?;
-        if let Some(entry) = session.and_then(|id| data.sessions.iter().find(|s| s.id == id)) {
+        for entry in sessions {
             Self::write_session(&tx, entry)?;
         }
         tx.commit()?;
@@ -182,13 +186,31 @@ impl Runtime {
         }
         let mut next = self.engine.clone();
         let previous = next.data.sessions.len();
+        let deleted_task = match &action {
+            Action::DeleteTask { id } => Some(*id),
+            _ => None,
+        };
         let feedback_id = match &action {
             Action::Rate { id, .. } => Some(*id),
             _ => None,
         };
         next.apply(action, now)?;
-        let session = feedback_id.or_else(|| next.data.sessions.get(previous).map(|s| s.id));
-        self.commit(next, session)?;
+        if let Some(id) = deleted_task {
+            let detached = self
+                .engine
+                .data
+                .sessions
+                .iter()
+                .zip(&next.data.sessions)
+                .filter_map(|(before, after)| (before.task_id == Some(id)).then_some(after));
+            self.store
+                .save(&next.data, detached)
+                .map_err(|_| "storage")?;
+            self.engine = next;
+        } else {
+            let session = feedback_id.or_else(|| next.data.sessions.get(previous).map(|s| s.id));
+            self.commit(next, session)?;
+        }
         Ok(self.snapshot(now))
     }
 
@@ -222,9 +244,8 @@ impl Runtime {
     }
 
     fn commit(&mut self, next: Engine, session: Option<u64>) -> Result<(), &'static str> {
-        self.store
-            .save(&next.data, session)
-            .map_err(|_| "storage")?;
+        let entry = session.and_then(|id| next.data.sessions.iter().find(|s| s.id == id));
+        self.store.save(&next.data, entry).map_err(|_| "storage")?;
         self.engine = next;
         Ok(())
     }

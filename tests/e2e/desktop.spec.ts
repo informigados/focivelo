@@ -112,12 +112,24 @@ async function launch() {
   const port = await availablePort();
   const endpoint = `http://127.0.0.1:${port}`;
   const args = `--remote-debugging-port=${port}`;
+  let startupOutput = '';
   app = spawn(join(directory, 'focivelo.exe'), [], {
     cwd: directory,
     env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: args, WEBVIEW2_USER_DATA_FOLDER: join(directory, 'webview') },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
-  await expect.poll(async () => fetch(`${endpoint}/json/version`).then(r => r.ok).catch(() => false)).toBe(true);
+  app.stderr?.on('data', chunk => { startupOutput = (startupOutput + String(chunk)).slice(-4000); });
+  let spawnError: Error | undefined;
+  app.on('error', error => { spawnError = error; });
+  try {
+    await expect.poll(async () => {
+      if (spawnError) throw spawnError;
+      if (app?.exitCode != null || app?.signalCode != null) throw new Error('Focivelo exited during startup');
+      return fetch(`${endpoint}/json/version`, { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
+    }, { timeout: 25_000, message: 'The WebView2 debugger should become reachable on loopback' }).toBe(true);
+  } catch (cause) {
+    throw new Error(`WebView2 startup failed (exit: ${app.exitCode}, signal: ${app.signalCode}).\n${startupOutput}`, { cause });
+  }
   browser = await chromium.connectOverCDP(endpoint);
   await expect.poll(() => browser?.contexts()[0]?.pages().length).toBeGreaterThan(0);
   main = browser.contexts()[0]!.pages()[0]!;
@@ -344,12 +356,11 @@ test('stores locale and theme, exports data, and keeps the layout accessible and
   await expect(main.getByRole('progressbar', { name: 'Focus days' })).toHaveAttribute('max', '3');
 });
 
-test('previews an imported WAV in the native WebView', async () => {
+test('previews an imported MP3 and a bundled timer sound in the native WebView', async () => {
   await main.getByRole('button', { name: 'Settings', exact: true }).click();
   const group = main.getByRole('group', { name: 'Focus starts', exact: true });
-  await group.getByLabel('Choose WAV · Focus starts', { exact: true }).setInputFiles({
-    name: 'focus.wav', mimeType: 'audio/wav', buffer: silentWav(),
-  });
+  await group.getByLabel('Import audio · Focus starts', { exact: true }).setInputFiles(resolve('tests/fixtures/silence.mp3'));
+  await expect(group.getByText('silence.mp3', { exact: true })).toBeVisible();
   const mute = main.getByRole('checkbox', { name: 'Mute all sounds' });
   await expect(mute).toBeChecked();
   await mute.press('Space');
@@ -357,15 +368,23 @@ test('previews an imported WAV in the native WebView', async () => {
   await main.evaluate(() => {
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
-      return play.call(this).then(() => { document.documentElement.dataset.testPlaying = 'true'; });
+      const source = this.src;
+      return play.call(this).then(() => { document.documentElement.dataset.testPlaying = source; });
     };
   });
   await group.getByRole('button', { name: 'Play preview' }).click();
-  await expect(main.locator('html')).toHaveAttribute('data-test-playing', 'true');
+  await expect(main.locator('html')).toHaveAttribute('data-test-playing', /^blob:/);
+  const source = group.getByRole('combobox', { name: 'Event sound' });
+  await source.selectOption('wood');
+  await expect(group.getByText('silence.mp3', { exact: true })).toHaveCount(0);
+  await group.getByRole('button', { name: 'Play preview' }).click();
+  await expect(main.locator('html')).toHaveAttribute('data-test-playing', /\/sounds\/wood\.wav$/);
+  await source.selectOption('custom');
+  await expect(group.getByText('silence.mp3', { exact: true })).toBeVisible();
   await mute.press('Space');
   await expect(mute).toBeChecked();
   await group.getByRole('button', { name: 'Remove sound' }).press('Enter');
-  await expect(group.getByRole('button', { name: 'Choose WAV' })).toBeFocused();
+  await expect(group.getByRole('button', { name: 'Import audio' })).toBeFocused();
 });
 
 test('shows the bundled author portraits and published destinations in About', async () => {
@@ -374,6 +393,7 @@ test('shows the bundled author portraits and published destinations in About', a
   await expect(main.locator('.compact-navigation')).toBeHidden();
   await main.getByRole('link', { name: 'About Focivelo' }).press('Enter');
   const about = main.locator('.about-panel');
+  await expect(main.getByRole('contentinfo').getByRole('link', { name: 'INformigados' })).toHaveAttribute('href', 'https://informigados.com.br/');
   await expect(about.getByRole('heading', { name: 'About Focivelo' })).toBeFocused();
   await expect(about.getByRole('link', { name: 'GitHub repository' })).toHaveAttribute('href', 'https://github.com/informigados/focivelo');
   for (const name of ['INformigados', 'Alex Brito']) {
@@ -423,9 +443,10 @@ test('a native break started from the widget completes and plays the selected cu
   test.setTimeout(95_000);
   await main.getByRole('button', { name: 'Settings', exact: true }).click();
   const endCue = main.getByRole('group', { name: 'Break ends', exact: true });
-  await endCue.getByLabel('Choose WAV · Break ends', { exact: true }).setInputFiles({
+  await endCue.getByLabel('Import audio · Break ends', { exact: true }).setInputFiles({
     name: 'break-end.wav', mimeType: 'audio/wav', buffer: silentWav(),
   });
+  await expect(endCue.getByText('break-end.wav', { exact: true })).toBeVisible();
   const enable = endCue.getByRole('checkbox', { name: 'Enable for this event' });
   await enable.press('Space');
   await expect(enable).toBeChecked();

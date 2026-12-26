@@ -49,7 +49,7 @@ export function Settings({ view, t, send, web, background, loginStartup, sounds 
       </fieldset></form>
       {view.data.timer.status !== 'ready' && <p className="muted">{t.finishFirst}</p>}
     </section>
-    {!web && <section className="panel wide-panel"><h2 id="settings-alerts" tabIndex={-1}>{t.alerts}</h2>
+    {!web && <section className="panel wide-panel wide-span"><h2 id="settings-alerts" tabIndex={-1}>{t.alerts}</h2>
       <label className="check-line"><input type="checkbox" checked={prefs.notifications}
         onChange={event => void send({ type: 'set_notifications', enabled: event.currentTarget.checked })} />{t.notifications}</label>
       <p className="muted tray-help">{t.closeToTray}</p>

@@ -9,6 +9,7 @@ Reports about the current source tree and the latest published stable release ar
 - 🗃️ SQLite and IndexedDB storage, migrations, and backup restoration
 - 🖥️ Desktop IPC permissions, WebView content boundaries, and installer behavior
 - 🌐 PWA caching, local data exposure, and state isolation between tabs
+- 🎵 Local media imports and audio decoding
 - 📄 Exports or alerts that expose private task or session details
 
 ## 🔒 Report a Vulnerability Privately

@@ -21,10 +21,11 @@ test('imports and previews local timer sounds, remembers settings, and does not 
   const mute = page.getByRole('checkbox', { name: 'Silenciar todos os sons' });
   await expect(mute).toBeChecked();
   const group = page.getByRole('group', { name: 'Início do foco', exact: true });
-  const chooser = group.getByLabel('Escolher WAV · Início do foco', { exact: true });
+  const chooser = group.getByLabel('Importar áudio · Início do foco', { exact: true });
   await chooser.setInputFiles({ name: 'long.wav', mimeType: 'audio/wav', buffer: silentWav(50_000) });
-  await expect(page.getByRole('alert')).toContainText('Escolha um WAV válido');
+  await expect(page.getByRole('alert')).toContainText('Não foi possível importar este áudio');
   await chooser.setInputFiles({ name: 'cue.wav', mimeType: 'audio/wav', buffer: silentWav() });
+  await expect(group.getByText('cue.wav', { exact: true })).toBeVisible();
   const preview = group.getByRole('button', { name: 'Ouvir prévia' });
   await expect(preview).toBeDisabled();
   const enable = group.getByRole('checkbox', { name: 'Ativar neste evento' });
@@ -36,6 +37,12 @@ test('imports and previews local timer sounds, remembers settings, and does not 
   const volume = page.getByRole('combobox', { name: 'Volume', exact: true });
   await volume.selectOption('60');
   await expect(volume).toHaveValue('60');
+  const source = group.getByRole('combobox', { name: 'Som do evento' });
+  await source.selectOption('glass');
+  await expect(source).toHaveValue('glass');
+  await expect(enable).toBeChecked();
+  await source.selectOption('custom');
+  await expect(group.getByText('cue.wav', { exact: true })).toBeVisible();
   await preview.click();
   const root = page.locator('html');
   await expect(root).toHaveAttribute('data-test-audio-attempts', '1');
@@ -57,6 +64,11 @@ test('imports and previews local timer sounds, remembers settings, and does not 
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
   await expect(enable).toBeChecked();
   await expect(volume).toHaveValue('60');
+  const offlinePreset = await page.evaluate(async () => {
+    const response = await fetch('/sounds/glass.wav');
+    return response.ok && (await response.arrayBuffer()).byteLength > 44;
+  });
+  expect(offlinePreset).toBe(true);
   await page.getByRole('button', { name: 'Foco', exact: true }).click();
   await page.getByRole('button', { name: 'Iniciar foco' }).click();
   await expect(root).toHaveAttribute('data-test-audio-attempts', '1');

@@ -1,5 +1,18 @@
 # 📝 Changelog
 
+## 🚀 1.1.0
+
+### ✨ Added
+
+- Three offline timer sounds with per-event selection and preview. Import your own short MP3, PCM WAV, M4A, or OGG cue where the device supports the format.
+- Confirmed deletion of archived tasks, with linked sessions preserved in the history, and a shortcut to clear task filters.
+- A localized footer with the current year and the INformigados website.
+
+### 🛠️ Improved
+
+- Panels use the available workspace width. Task filters and section links stay on one line and can scroll within narrow layouts.
+- Windows CI checks for the WebView2 Runtime before running the desktop suite and reports more useful startup errors.
+
 ## 🚀 1.0.0
 
 ### ✨ Added

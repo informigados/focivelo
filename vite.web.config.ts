@@ -17,7 +17,7 @@ function offlineAssets(): Plugin {
         for (const fileName of staticFiles) {
           this.emitFile({ type: 'asset', fileName, source: readFileSync(directory(`./apps/web/${fileName}`)) });
         }
-        const publicAssets = ['brand', 'authors'].flatMap(folder => readdirSync(directory(`./public/${folder}`)).map(file => `${folder}/${file}`));
+        const publicAssets = ['brand', 'authors', 'sounds'].flatMap(folder => readdirSync(directory(`./public/${folder}`)).map(file => `${folder}/${file}`));
         const files = [...new Set(['index.html', ...Object.keys(bundle), ...staticFiles, ...publicAssets])].sort();
         const worker = readFileSync(directory('./apps/web/offline.js'), 'utf8');
         const hash = createHash('sha256').update(worker);
