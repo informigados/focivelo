@@ -111,7 +111,7 @@ async function availablePort() {
 async function launch() {
   const port = await availablePort();
   const endpoint = `http://127.0.0.1:${port}`;
-  const args = `--remote-debugging-port=${port}`;
+  const args = `--remote-debugging-port= --remote-debugging-address=127.0.0.1 --enable-logging=stderr${port}`;
   let startupOutput = '';
   app = spawn(join(directory, 'focivelo.exe'), [], {
     cwd: directory,
@@ -128,6 +128,12 @@ async function launch() {
       return fetch(`${endpoint}/json/version`, { signal: AbortSignal.timeout(2000) }).then(r => r.ok).catch(() => false);
     }, { timeout: 25_000, message: 'The WebView2 debugger should become reachable on loopback' }).toBe(true);
   } catch (cause) {
+    if (process.env.CI) {
+      const details = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        'Get-Process focivelo,msedgewebview2 -ErrorAction SilentlyContinue | Select-Object Id,SessionId,MainWindowTitle | Format-Table; Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -eq ' + port + ' | Select-Object LocalAddress,OwningProcess | Format-Table',
+      ], { timeout: 10_000 }).catch(() => ({ stdout: 'Diagnostics could not be collected.' }));
+      console.error(details.stdout);
+    }
     throw new Error(`WebView2 startup failed (exit: ${app.exitCode}, signal: ${app.signalCode}).\n${startupOutput}`, { cause });
   }
   browser = await chromium.connectOverCDP(endpoint);
@@ -148,7 +154,7 @@ async function stop() {
 }
 
 test.beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'focivelo-e2e-'));
+  directory = await mkdtemp(join(process.env.FOCIVELO_E2E_TEMP ?? tmpdir(), 'focivelo-e2e-'));
   await copyFile(resolve(process.env.FOCIVELO_TEST_EXE ?? 'target/debug/focivelo.exe'), join(directory, 'focivelo.exe'));
   await writeFile(join(directory, 'portable.flag'), '');
   await launch();
