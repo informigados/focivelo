@@ -391,6 +391,17 @@ test('shows the bundled author portraits and published destinations in About', a
   const navigation = main.getByRole('navigation', { name: 'Navigation', exact: true });
   await navigation.getByRole('button', { name: 'More', exact: true }).press('Enter');
   await expect(main.locator('.compact-navigation')).toBeHidden();
+  await main.getByRole('navigation', { name: 'More', exact: true }).getByRole('link', { name: 'Updates' }).press('Enter');
+  await expect(main.getByRole('heading', { name: 'Updates', exact: true })).toBeFocused();
+  await expect(main.getByRole('button', { name: 'Check for updates' })).toBeEnabled();
+  await expect(main.getByRole('link', { name: 'View releases on GitHub' })).toHaveAttribute('href', 'https://github.com/informigados/focivelo/releases/latest');
+  const portableInstall = await main.evaluate(async () => {
+    const { __TAURI_INTERNALS__: api } = window as unknown as {
+      __TAURI_INTERNALS__: { invoke: (command: string, args: object) => Promise<unknown> };
+    };
+    return api.invoke('install_update', { version: '99.0.0' }).catch(error => error);
+  });
+  expect(portableInstall).toBe('update_unavailable');
   await main.getByRole('link', { name: 'About Focivelo' }).press('Enter');
   const about = main.locator('.about-panel');
   await expect(main.getByRole('contentinfo').getByRole('link', { name: 'INformigados' })).toHaveAttribute('href', 'https://informigados.com.br/');

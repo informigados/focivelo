@@ -1,0 +1,125 @@
+.metrics > .metric-card {
+  --indicator-color: var(--accent);
+  container: indicator-card / inline-size;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-2);
+  min-block-size: 5.5rem;
+  padding-block: var(--space-3);
+  padding-inline: var(--space-3) clamp(var(--space-3), 14%, 3.25rem);
+  overflow: hidden;
+  border: var(--border);
+}
+
+.metrics > .metric-card[data-break] { --indicator-color: var(--break); }
+.metric-card dt { line-height: 1.35; }
+.metrics > .metric-card dd { margin: 0; line-height: 1.1; }
+.metric-card .metric-mark {
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: var(--space-2);
+  inset-block-end: var(--space-1);
+  inline-size: min(3rem, 33%);
+  block-size: auto;
+  color: var(--indicator-color);
+  opacity: .22;
+  pointer-events: none;
+}
+
+@container indicator-card (max-width: 8rem) {
+  .metric-card .metric-mark {
+    inline-size: min(1.75rem, 24%);
+    inset-inline-end: var(--space-1);
+    opacity: .16;
+  }
+}
+
+.stats-indicators {
+  container: summary-indicators / inline-size;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.stats-indicators > .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stats-indicators .feedback-metrics > .metric-card:last-child { grid-column: 1 / -1; }
+.feedback-metrics > .metric-card { min-block-size: 4.75rem; }
+.feedback-metrics > .metric-card dd:not(.note) { font-size: 1.55rem; }
+.stats-row-label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.stats-row-label svg { flex: none; color: var(--accent); }
+
+@container summary-indicators (min-width: 32rem) {
+  .stats-indicators .feedback-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats-indicators .feedback-metrics > .metric-card:last-child { grid-column: auto; }
+}
+
+@container summary-indicators (min-width: 48rem) {
+  .stats-indicators .activity-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stats-indicators > .metrics > .metric-card { padding-inline-start: var(--space-4); }
+}
+
+.rhythm-plan {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg);
+  border: var(--border);
+  border-radius: var(--radius-control);
+}
+
+.rhythm-plan > p { font-size: .83rem; }
+.rhythm-plan dl {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-6);
+  row-gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+
+.rhythm-plan dl > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); }
+.rhythm-plan dt { display: inline-flex; align-items: center; gap: var(--space-2); }
+.rhythm-plan dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.rhythm-suggestions { margin-block: var(--space-3); }
+.rhythm-suggestions > p { font-size: .9rem; }
+
+.goal-settings > .weekly-goals { gap: 0; max-inline-size: none; }
+.goal-settings li { padding-block: var(--space-3); border-block-start: var(--border); }
+.goal-settings li:last-child { border-block-end: var(--border); }
+.goal-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.goal-setting input { min-inline-size: 0; inline-size: 100%; }
+.goal-name { display: flex; align-items: center; gap: var(--space-2); font-size: .93rem; font-weight: 600; }
+.goal-name svg, .rhythm-plan dt svg, .history-phase svg { color: var(--accent); flex: none; }
+.goal-settings [data-break] .goal-name svg, .rhythm-plan [data-break] dt svg, .history-phase[data-break] svg { color: var(--break); }
+.goal-settings .goal-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-settings [data-break] progress::-webkit-progress-value { background: var(--break); }
+.goal-settings [data-break] progress::-moz-progress-bar { background: var(--break); }
+
+.history-phase { display: inline-flex; align-items: center; gap: var(--space-2); }
+.history-session-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-variant-numeric: tabular-nums; }
+.history-session-meta time { border-inline-start: var(--border); padding-inline-start: var(--space-3); }
+
+@media (max-width: 420px) {
+  .stats-row-label svg { display: none; }
+  .history-session-meta { flex-basis: 100%; }
+}
+
+:root[data-contrast=high] .metric-card .metric-mark { display: none; }
+
+@media (forced-colors: active) {
+  .metric-card .metric-mark { display: none; }
+  .goal-settings progress { appearance: auto; }
+}

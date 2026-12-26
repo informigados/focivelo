@@ -24,7 +24,8 @@ jobs:
       - run: npm run test:unit
       - run: cargo fmt --all --check
       - run: cargo test --workspace --locked
-      - run: npm run tauri -- build --debug --no-bundle
+      - if: runner.os != 'Windows'
+        run: npm run tauri -- build --debug --no-bundle
       - name: Ensure WebView2 Runtime is available
         if: runner.os == 'Windows'
         shell: pwsh
@@ -54,11 +55,14 @@ jobs:
           }
           Write-Host "WebView2 Runtime $(Get-WebView2Version)"
       - if: runner.os == 'Windows'
-        run: npm run test:e2e
-      - if: runner.os == 'Windows'
         run: |
           npm run tauri -- build --bundles nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/portable-windows.ps1
+      - name: Exercise the packaged Windows app through UI Automation
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/test-windows-desktop.ps1 -Executable target/release/focivelo.exe
       - if: runner.os == 'Linux'
         run: npm run tauri -- build --bundles deb,appimage
       - if: runner.os == 'macOS'

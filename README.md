@@ -15,7 +15,7 @@ Focivelo is a local-first focus timer for study, work, and reading. Plan your ta
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-![Focivelo on Windows in English, showing the focus timer and a sample task list](.github/assets/focivelo-desktop-en.png)
+![Focivelo on Windows in English, showing the focus timer, daily summary, and sample tasks](.github/assets/focivelo-desktop-en.png)
 
 ## ✨ Core Features
 
@@ -29,6 +29,7 @@ Focivelo is a local-first focus timer for study, work, and reading. Plan your ta
 - Responsive workspace panels, single-row navigation between settings sections, a focused desktop full-screen view, and offline help.
 - Personal background images stored locally and optional sign-in startup on installed Windows builds.
 - Three built-in timer cues and optional local audio imports, with preview, volume, global mute, and per-event switches. Supported imports are MP3, PCM WAV, M4A, and OGG, depending on device codecs, up to three seconds and 1 MiB each.
+- On-demand signed updates from **More → Updates** for the installed Windows x64 edition.
 
 ## 📦 Platform Status
 
@@ -40,6 +41,12 @@ Focivelo is a local-first focus timer for study, work, and reading. Plan your ta
 | Android and iOS | Planned. |
 
 The [Windows releases](https://github.com/informigados/focivelo/releases) provide an unsigned NSIS installer, a portable ZIP, and SHA-256 checksums. Both Windows packages use the Microsoft Edge WebView2 Runtime.
+
+### 🔄 Updates
+
+Install v1.2.0 using the Windows x64 installer to enable in-app updates. In **More → Updates**, select **Check for updates** to look up the latest stable release. End the current timer stage before selecting **Install and restart**. The updater verifies the downloaded installer and its signed version before running it. The installer replaces the app files and keeps the local data directory.
+
+The portable edition uses the downloads on the official releases page. Quit Focivelo and replace the executable in its existing folder. Keep `portable.flag` and `Focivelo-dados` in that folder. Web users can refresh the page to load a deployed update.
 
 ## ⚡ Quick Start
 

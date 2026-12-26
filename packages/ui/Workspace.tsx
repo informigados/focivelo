@@ -126,6 +126,7 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
 
   const errorMessage = ({
     stale: t.stale, storage: t.storageError, busy: t.finishFirst, notification: t.notificationError,
+    update_busy: t.updateInstalling,
     backup_invalid: t.backupInvalid, backup_size: t.backupSize, backup_version: t.backupVersion,
     web_lock: t.webLock, web_support: t.webSupport,
     window: t.widgetWindowError, widget_platform: t.widgetPlatform, fullscreen: t.fullscreenError,
@@ -213,7 +214,8 @@ export function Workspace({ port, mode }: { port: AppPort; mode: ShellMode }) {
           {!web && <button onClick={() => go('widgets')}><PanelTop size={17} aria-hidden="true" />{t.widgets}</button>}
           <button onClick={() => go('settings')}><Settings2 size={17} aria-hidden="true" />{t.settings}</button>
         </div>
-        <More t={t} web={web} shortcuts={preferences.appearance.timer_shortcut} openProjectLink={port.openProjectLink} />
+        <More t={t} web={web} shortcuts={preferences.appearance.timer_shortcut} openProjectLink={port.openProjectLink}
+          updates={port.updates} ready={data.timer.status === 'ready'} />
       </>}
       </div>
     </main>

@@ -68,7 +68,9 @@ export type Action =
   | { type: 'decide'; id: number; accept: boolean };
 export type Dispatch = (action: Action) => Promise<boolean>;
 export type ShellMode = 'desktop' | 'widget' | 'web';
-export type ProjectLink = 'informigados' | 'alex-brito' | 'repository' | 'studio';
+export type ProjectLink = 'informigados' | 'alex-brito' | 'repository' | 'studio' | 'releases';
+export type UpdateAvailability = { status: 'manual' } | { status: 'current' }
+  | { status: 'available'; version: string; automatic: boolean };
 export type ShellCommand = 'open_widget' | 'close_widget' | 'export_data' | 'enter_fullscreen' | 'leave_fullscreen';
 export type AppPort = {
   current: { view: Snapshot; at: number } | null;
@@ -79,5 +81,6 @@ export type AppPort = {
   widgetClosed?: number;
   loginStartup?: (enabled?: boolean) => Promise<boolean | null>;
   openProjectLink?: (destination: ProjectLink) => Promise<void>;
+  updates?: { check: () => Promise<UpdateAvailability>; install: (version: string) => Promise<void> };
   restore: (input: string, revision: number) => Promise<boolean>;
 };

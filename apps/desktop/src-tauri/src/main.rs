@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod autostart;
+mod updates;
 mod widget;
 
 use focus_core::{Action, Clock, Locale, Snapshot, Status};
@@ -26,6 +27,7 @@ enum ProjectLink {
     AlexBrito,
     Repository,
     Studio,
+    Releases,
 }
 
 #[tauri::command]
@@ -38,6 +40,7 @@ fn open_project_link(window: WebviewWindow, destination: ProjectLink) -> Result<
         ProjectLink::AlexBrito => "https://github.com/alexbritodev",
         ProjectLink::Repository => "https://github.com/informigados/focivelo",
         ProjectLink::Studio => "https://informigados.com.br/",
+        ProjectLink::Releases => "https://github.com/informigados/focivelo/releases/latest",
     };
     window
         .opener()
@@ -49,6 +52,7 @@ struct Desktop {
     start: Instant,
     runtime: Mutex<Runtime>,
     wake: Condvar,
+    updates: updates::UpdateGate,
 }
 
 #[derive(Clone, Serialize)]
@@ -132,6 +136,9 @@ fn dispatch(
         return Err("invalid");
     }
     let mut runtime = state.runtime.lock().map_err(|_| "storage")?;
+    if !state.updates.allows_changes() {
+        return Err("update_busy");
+    }
     let now = state.clock();
     state.tick(&app, &mut runtime, now)?;
     let previous = runtime.data().preferences.widget;
@@ -163,6 +170,9 @@ async fn restore_backup(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Desktop>();
         let mut runtime = state.runtime.lock().map_err(|_| "storage")?;
+        if !state.updates.allows_changes() {
+            return Err("update_busy");
+        }
         let now = state.clock();
         state.tick(&app, &mut runtime, now)?;
         let previous = runtime.data().preferences.widget;
@@ -281,6 +291,9 @@ fn tray_action(app: &AppHandle, id: &str) {
     let Ok(mut runtime) = state.runtime.lock() else {
         return;
     };
+    if !state.updates.allows_changes() {
+        return;
+    }
     let now = state.clock();
     if state.tick(app, &mut runtime, now).is_err() {
         return;
@@ -365,7 +378,10 @@ fn data_path(app: &AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_main(app)
         }))
@@ -378,6 +394,7 @@ fn main() {
                 start: Instant::now(),
                 runtime: Mutex::new(runtime),
                 wake: Condvar::new(),
+                updates: updates::UpdateGate::default(),
             };
             let snapshot = state
                 .runtime
@@ -443,6 +460,8 @@ fn main() {
             enter_fullscreen,
             leave_fullscreen,
             autostart::login_startup,
+            updates::check_update,
+            updates::install_update,
             open_project_link
         ])
         .run(tauri::generate_context!())
